@@ -36,11 +36,12 @@ function buildLoader(doc, storage) {
   }).join(',\n        ');
   const args = ['console', 'localStorage', 'window', 'document', 'inflateRawNative',
     'Math', 'JSON', 'Date', 'Number', 'String', 'Array', 'Object',
-    'TextEncoder', 'TextDecoder', 'Uint8Array', 'Blob', 'Response', 'Promise'];
+    'TextEncoder', 'TextDecoder', 'Uint8Array', 'Blob', 'Response', 'Promise', 'btoa', 'atob'];
   const values = [console, storage || storageStub(new Map()), {}, doc,
     (bytes, formato) => formato === 'zlib' ? zlib.inflateSync(Buffer.from(bytes)) : zlib.inflateRawSync(Buffer.from(bytes)),
     Math, JSON, Date, Number, String, Array, Object,
-    TextEncoder, TextDecoder, Uint8Array, Blob, Response, Promise];
+    TextEncoder, TextDecoder, Uint8Array, Blob, Response, Promise,
+    (s) => Buffer.from(s, 'binary').toString('base64'), (s) => Buffer.from(s, 'base64').toString('binary')];
   const wrapper = new Function(...args, `${code}\n return {\n        ${returnStmt}\n      };`);
   return wrapper(...values);
 }

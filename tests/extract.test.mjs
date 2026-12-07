@@ -59,3 +59,11 @@ test('textosParaTarea filtra PDF en fase 1 y solo Excel en fase 2', async () => 
   assert.equal(hc.length, 1);
   assert.equal(hc[0].fileName, 'Datos.xlsx');
 });
+
+test('un PDF sin texto se marca para análisis visual sin error', async () => {
+  const ctx = loadCore();
+  const datos = new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x34]);
+  const info = await ctx.extraer_texto('memoria.pdf', datos, 'pdf', 'inventario');
+  assert.equal(info.error, null);
+  assert.equal(info.vision, true);
+});

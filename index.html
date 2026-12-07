@@ -305,7 +305,7 @@
             .replace(/\\(\d{3})/g, ' ').replace(/[\x00-\x08\x0e-\x1f]/g, ' ').trim();
           var letras = (texto.match(/[A-Za-zÁÉÍÓÚáéíóúñÑ]/g) || []).length;
           if (!texto || letras < texto.length * 0.3) {
-            return { text: '', error: 'Este PDF no permite extraer texto limpio. Sube también el Excel de la actividad: la IA trabajará con él.' };
+            return { text: '', error: null, vision: true };
           }
           return { text: texto, error: null };
         } catch (e) { return { text: '', error: 'Error leyendo PDF: ' + e.message }; }
@@ -347,7 +347,7 @@
       var extra = await extraer_texto(nombre, data, ext, tarea);
       return {
         key: est.key, name: est.name, id: est.id, fileName: nombre, ext: ext,
-        text: extra.text || '', error: extra.error || null,
+        text: extra.text || '', error: extra.error || null, vision: !!extra.vision,
       };
     }
 
@@ -383,7 +383,8 @@
           return '<div class="archivo-item" data-idx="' + i + '">' +
             '<strong>' + esc(a.fileName) + '</strong> ' +
             '<span class="small">(' + a.ext.toUpperCase() + ' · ' + a.chars + ' chars)</span> ' +
-            (a.error ? '<span class="error">' + esc(a.error) + '</span>' : '') +
+            (a.error ? '<span class="error">' + esc(a.error) + '</span>' :
+             (a.vision ? '<span class="small">listo para IA (visual)</span>' : '')) +
             '</div>';
         }).join('');
       }
@@ -455,12 +456,31 @@
         'como "Tu consumo es muy bajo, ¿seguro que es anual?".';
     }
 
-    function callModel(api_key, modelo, prompt, fetchFn) {
+    function bytesABase64(bytes) {
+      var bin = '';
+      var b = new Uint8Array(bytes);
+      for (var i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+      return btoa(bin);
+    }
+
+    async function buildParts(tarea, archivos, binarios) {
+      var partes = [{ text: buildPrompt(tarea, archivos || []) }];
+      if (tarea === 'hc') return partes;
+      (archivos || []).forEach(function (a) {
+        if (a.ext !== 'pdf') return;
+        var bytes = (binarios || {})[a.fileName];
+        if (!bytes) return;
+        partes.push({ inline_data: { mime_type: 'application/pdf', data: bytesABase64(bytes) } });
+      });
+      return partes;
+    }
+
+    function callModel(api_key, modelo, prompt, fetchFn, partes) {
       var f = fetchFn || (typeof fetch !== 'undefined' ? fetch : null);
       if (!f) return Promise.reject(new Error('fetch no disponible'));
       var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent?key=' + api_key;
       var body = JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts: partes || [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.3,
           maxOutputTokens: 1200,
@@ -483,7 +503,7 @@
       });
     }
 
-    function callWithRetries(api_key, modelos, prompt, on_progress, fetchFn) {
+    function callWithRetries(api_key, modelos, prompt, on_progress, fetchFn, partes) {
       var lista = modelos || appState.modelosIA;
       var intentos = 0;
       function siguiente(i) {
@@ -492,7 +512,7 @@
         function reintentar() {
           intentoActual++;
           if (on_progress) on_progress('Probando ' + lista[i] + ' (' + intentoActual + '/2)');
-          return callModel(api_key, lista[i], prompt, fetchFn).catch(function (e) {
+          return callModel(api_key, lista[i], prompt, fetchFn, partes).catch(function (e) {
             if (intentoActual < 2) return reintentar();
             return siguiente(i + 1);
           });
@@ -523,7 +543,8 @@
       if (!api_key) return Promise.reject(new Error('Introduce tu API Key de Gemini'));
       var textos = await textosParaTarea(tarea);
       var prompt = buildPrompt(tarea, textos);
-      return callWithRetries(api_key, modelos || appState.modelosIA, prompt, null, fetchFn)
+      var partes = await buildParts(tarea, appState.archivos, archivosBinarios);
+      return callWithRetries(api_key, modelos || appState.modelosIA, prompt, null, fetchFn, partes)
         .then(function (obj) {
           var res = normalizarResultado(obj, archivos);
           appState.simulador = res.simulador;

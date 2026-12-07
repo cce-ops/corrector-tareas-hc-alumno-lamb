@@ -56,3 +56,24 @@ test('el feedback no incluye saludos tipo "Hola Pau"', () => {
   }, []);
   assert.doesNotMatch(r.feedbackIA, /^Hola\b/i);
 });
+
+test('buildParts incluye el PDF como datos inline para Gemini', async () => {
+  const ctx = loadCore();
+  const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+  const partes = await ctx.buildParts('inventario',
+    [{ fileName: 'memoria.pdf', ext: 'pdf', text: '' }],
+    { 'memoria.pdf': pdfBytes });
+  const inline = partes.find(p => p.inline_data);
+  assert.ok(inline, 'debe haber inline_data');
+  assert.equal(inline.inline_data.mime_type, 'application/pdf');
+  assert.ok(inline.inline_data.data.length > 0);
+});
+
+test('buildParts excluye el PDF en la fase HC', async () => {
+  const ctx = loadCore();
+  const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+  const partes = await ctx.buildParts('hc',
+    [{ fileName: 'memoria.pdf', ext: 'pdf', text: '' }],
+    { 'memoria.pdf': pdfBytes });
+  assert.equal(partes.some(p => p.inline_data), false);
+});
