@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrector de Tareas HC — Alumno</title>
+</head>
+<body>
+  <script id="core-logic">
+    var STORE_KEY = 'corrector-tareas-hc-alumno-v1';
+
+    var appState = {
+      simulador: {
+        agua_m3: 0,
+        electricidad_kwh: 0,
+        gas_m3: 0,
+        residuos_papel_kg: 0,
+        residuos_envases_kg: 0,
+        residuos_vidrio_kg: 0,
+        residuos_organico_kg: 0,
+        residuos_otros_kg: 0,
+        transporte_coche_km: 0,
+        transporte_tren_km: 0,
+        transporte_vuelo_km: 0,
+      },
+      archivos: [],
+      api_key: '',
+      modelosIA: [
+        'gemini-4-hydrogen',
+        'gemini-3.8-flash',
+        'gemini-3.6-flash',
+        'gemini-3.1-flash-lite',
+      ],
+      feedbackIA: '',
+      erroresTypicos: [],
+      activeTask: 'inventario',
+    };
+
+    function createBlankState() {
+      return {
+        simulador: {
+          agua_m3: 0,
+          electricidad_kwh: 0,
+          gas_m3: 0,
+          residuos_papel_kg: 0,
+          residuos_envases_kg: 0,
+          residuos_vidrio_kg: 0,
+          residuos_organico_kg: 0,
+          residuos_otros_kg: 0,
+          transporte_coche_km: 0,
+          transporte_tren_km: 0,
+          transporte_vuelo_km: 0,
+        },
+        archivos: [],
+        api_key: '',
+        modelosIA: [
+          'gemini-4-hydrogen',
+          'gemini-3.8-flash',
+          'gemini-3.6-flash',
+          'gemini-3.1-flash-lite',
+        ],
+        feedbackIA: '',
+        erroresTypicos: [],
+        activeTask: 'inventario',
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('No se pudo guardar el estado local', e);
+      }
+    }
+
+    function initApp() {
+      var raw = null;
+      try { raw = localStorage.getItem(STORE_KEY); } catch (e) { raw = null; }
+      var data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+      var valido = data &&
+        typeof data.simulador === 'object' &&
+        typeof data.simulador.agua_m3 === 'number' &&
+        Array.isArray(data.archivos);
+      var base = valido ? data : createBlankState();
+      Object.keys(base).forEach(function (k) { appState[k] = base[k]; });
+      if (appState.activeTask !== 'inventario' && appState.activeTask !== 'hc') {
+        appState.activeTask = 'inventario';
+      }
+      if (!Array.isArray(appState.archivos)) appState.archivos = [];
+      if (!Array.isArray(appState.modelosIA)) appState.modelosIA = [
+        'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'
+      ];
+      return appState;
+    }
+
+    function setCampoSimulador(campo, valor) {
+      var s = appState.simulador;
+      if (typeof s[campo] === 'undefined') return false;
+      s[campo] = Number(valor);
+      saveState();
+      return true;
+    }
+  </script>
+</body>
+</html>
