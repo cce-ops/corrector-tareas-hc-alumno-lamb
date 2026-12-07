@@ -47,3 +47,12 @@ test('callWithRetries intenta los modelos en orden', async () => {
   assert.match(intentos[0], /gemini-4-hydrogen/);
   assert.ok(r && typeof r === 'object');
 });
+
+test('el feedback no incluye saludos tipo "Hola Pau"', () => {
+  const ctx = loadCore();
+  const r = ctx.normalizarResultado({
+    feedbackIA: 'Hola Pau. No se ha podido extraer información de tus entregas.',
+    erroresTypicos: [],
+  }, []);
+  assert.doesNotMatch(r.feedbackIA, /^Hola\b/i);
+});

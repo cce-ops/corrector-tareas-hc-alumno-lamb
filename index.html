@@ -400,6 +400,7 @@
         '"residuos_organico_kg": número, "residuos_otros_kg": número, "transporte_coche_km": número, ' +
         '"transporte_tren_km": número, "transporte_vuelo_km": número}, ' +
         '"feedbackIA": texto con consejos constructivos en español, "erroresTypicos": array de textos}. ' +
+        'No incluyas saludos ni despedidas: empieza directamente con el feedback. ' +
         'Si un dato no aparece, pon 0. Sé generoso pero honesto y corrige errores con frases claras ' +
         'como "Tu consumo es muy bajo, ¿seguro que es anual?".';
     }
@@ -461,7 +462,8 @@
       });
       return {
         simulador: sim,
-        feedbackIA: String(obj.feedbackIA || 'No se han detectado incidencias destacables.'),
+        feedbackIA: String(obj.feedbackIA || 'No se han detectado incidencias destacables.')
+          .replace(/^\s*(Hola|Buenas|Estimad[oa])\b[^.\n]*[.\n]\s*/i, '').trim(),
         erroresTypicos: Array.isArray(obj.erroresTypicos) ? obj.erroresTypicos : [],
         archivos: (archivos || []).length,
       };
@@ -695,10 +697,10 @@
       if (input) input.addEventListener('change', function () {
         Array.prototype.forEach.call(input.files || [], function (f) {
           var reader = new FileReader();
-          reader.onload = function () {
-            anadirArchivo({ fileName: f.name, fileData: reader.result });
+          reader.onload = async function () {
+            var info = await anadirArchivo({ fileName: f.name, fileData: reader.result });
             renderArchivos(document);
-            showMsg('Archivo añadido: ' + f.name, false);
+            showMsg(info && info.error ? info.error : 'Archivo añadido: ' + f.name, !!(info && info.error));
           };
           var ext = (f.name.split('.').pop() || '').toLowerCase();
           if (['pdf','xlsx','xlsm','docx','doc'].indexOf(ext) >= 0) reader.readAsArrayBuffer(f);
@@ -713,8 +715,8 @@
           e.preventDefault();
           Array.prototype.forEach.call(e.dataTransfer.files || [], function (f) {
             var reader = new FileReader();
-            reader.onload = function () {
-              anadirArchivo({ fileName: f.name, fileData: reader.result });
+            reader.onload = async function () {
+              await anadirArchivo({ fileName: f.name, fileData: reader.result });
               renderArchivos(document);
             };
             var ext = (f.name.split('.').pop() || '').toLowerCase();
