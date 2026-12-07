@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const INDEX = path.join(ROOT, 'index.html');
+const INDEX = path.join(ROOT, 'app/static/corrector.js');
 
 export function storageStub(map) {
   return {
@@ -26,9 +26,7 @@ function functionNames(code) {
 
 function buildLoader(doc, storage) {
   const html = fs.readFileSync(INDEX, 'utf8');
-  const match = html.match(/<script id="core-logic">([\s\S]*?)<\/script>/);
-  if (!match) throw new Error('Falta el bloque <script id="core-logic"> en index.html');
-  const code = match[1];
+  const code = html;
   const nombres = functionNames(code);
   const todas = ['STORE_KEY', 'appState', 'document', 'inflateRawNative'].concat(nombres);
   const returnStmt = todas.map(function (n) {

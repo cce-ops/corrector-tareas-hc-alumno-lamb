@@ -1,4 +1,4 @@
-"""Configuración de arranque (boot config) de herramientas-ingenieria-lamb.
+"""Configuración de arranque (boot config) de corrector-tareas-hc-alumno-lamb.
 
 Dos niveles:
   - CONFIG DE ARRANQUE (aquí, desde entorno): valores necesarios antes de que

@@ -60,13 +60,11 @@ async def lti_launch(request: Request):
 
     token = sessions.create_session(user_id, resource_link_id, consumer_guid, instructor)
 
-    activity = db.get_activity(resource_link_id, consumer_guid)
-    if instructor:
-        dest = "/dashboard" if activity else "/setup"
-    else:
-        # Un estudiante que llega antes de que el profesor configure la
-        # actividad obtiene una página de espera amigable, no un error.
-        dest = "/tools" if activity else "/waiting"
+    # Esta herramienta es formativa: no hay configuración de actividad ni
+    # devolución de notas. Profesor y alumno van directamente a la herramienta.
+    # (El resto de la plantilla LAMB usa /setup, /dashboard y /waiting, que
+    # aquí no existen.)
+    dest = "/tools/corrector"
 
     response = RedirectResponse(url=f"{dest}?session={token}", status_code=303)
     # SameSite=None para que la cookie sobreviva al iframe del LMS; Secure es
