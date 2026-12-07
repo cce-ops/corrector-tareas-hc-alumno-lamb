@@ -293,6 +293,104 @@
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    function buildPrompt(tarea, archivos) {
+      var textos = archivos.map(function (a) {
+        return '--- ARCHIVO: ' + a.fileName + ' ---\n' + (a.text || '[sin texto]');
+      }).join('\n\n');
+      var esInventario = tarea === 'inventario';
+      return 'Eres un tutor de la asignatura Huella de Carbono y Economía Circular. ' +
+        'Analiza las entregas del alumno y extrae los valores reales de su inventario.\n\n' +
+        'TAREA: ' + (esInventario ? 'INVENTARIO AMBIENTAL (Fase 1)' : 'HUELLA DE CARBONO (Fase 2)') + '\n\n' +
+        'REGLAS: usa valores anuales; respeta las unidades (m³ agua, kWh electricidad, m³ gas, kg residuos, km/L transporte); ' +
+        'aplica el reparto proporcional si el alumno comparte vivienda o vehículo.\n\n' +
+        'ARCHIVOS DEL ALUMNO:\n' + textos + '\n\n' +
+        'Devuelve SOLO un objeto JSON con: ' +
+        '{"simulador": {"agua_m3": número, "electricidad_kwh": número, "gas_m3": número, ' +
+        '"residuos_papel_kg": número, "residuos_envases_kg": número, "residuos_vidrio_kg": número, ' +
+        '"residuos_organico_kg": número, "residuos_otros_kg": número, "transporte_coche_km": número, ' +
+        '"transporte_tren_km": número, "transporte_vuelo_km": número}, ' +
+        '"feedbackIA": texto con consejos constructivos en español, "erroresTypicos": array de textos}. ' +
+        'Si un dato no aparece, pon 0. Sé generoso pero honesto y corrige errores con frases claras ' +
+        'como "Tu consumo es muy bajo, ¿seguro que es anual?".';
+    }
+
+    function callModel(api_key, modelo, prompt, fetchFn) {
+      var f = fetchFn || (typeof fetch !== 'undefined' ? fetch : null);
+      if (!f) return Promise.reject(new Error('fetch no disponible'));
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent?key=' + api_key;
+      var body = JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.3,
+          maxOutputTokens: 1200,
+          responseMimeType: 'application/json',
+        },
+      });
+      return f(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body,
+      }).then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      }).then(function (data) {
+        var texto = '';
+        try { texto = data.candidates[0].content.parts[0].text; } catch (e) { texto = ''; }
+        if (!texto) throw new Error('Respuesta vacía de la IA');
+        var ini = texto.indexOf('{'), fin = texto.lastIndexOf('}');
+        return JSON.parse(ini >= 0 && fin > ini ? texto.slice(ini, fin + 1) : texto);
+      });
+    }
+
+    function callWithRetries(api_key, modelos, prompt, on_progress, fetchFn) {
+      var lista = modelos || appState.modelosIA;
+      var intentos = 0;
+      function siguiente(i) {
+        if (i >= lista.length) return Promise.reject(new Error('No se pudo obtener respuesta de la IA'));
+        var intentoActual = 0;
+        function reintentar() {
+          intentoActual++;
+          if (on_progress) on_progress('Probando ' + lista[i] + ' (' + intentoActual + '/2)');
+          return callModel(api_key, lista[i], prompt, fetchFn).catch(function (e) {
+            if (intentoActual < 2) return reintentar();
+            return siguiente(i + 1);
+          });
+        }
+        return reintentar();
+      }
+      return siguiente(0);
+    }
+
+    function normalizarResultado(obj, archivos) {
+      obj = obj || {};
+      var src = obj.simulador || {};
+      var sim = {};
+      Object.keys(appState.simulador).forEach(function (k) {
+        var v = Number(src[k]);
+        sim[k] = isFinite(v) && v > 0 ? v : 0;
+      });
+      return {
+        simulador: sim,
+        feedbackIA: String(obj.feedbackIA || 'No se han detectado incidencias destacables.'),
+        erroresTypicos: Array.isArray(obj.erroresTypicos) ? obj.erroresTypicos : [],
+        archivos: (archivos || []).length,
+      };
+    }
+
+    function analizarConIA(archivos, tarea, api_key, modelos, fetchFn) {
+      if (!api_key) return Promise.reject(new Error('Introduce tu API Key de Gemini'));
+      var prompt = buildPrompt(tarea, archivos || []);
+      return callWithRetries(api_key, modelos || appState.modelosIA, prompt, null, fetchFn)
+        .then(function (obj) {
+          var res = normalizarResultado(obj, archivos);
+          appState.simulador = res.simulador;
+          appState.feedbackIA = res.feedbackIA;
+          appState.erroresTypicos = res.erroresTypicos;
+          saveState();
+          return res;
+        });
+    }
+
     function setActiveTask(tarea) {
       if (tarea !== 'inventario' && tarea !== 'hc') return false;
       appState.activeTask = tarea;

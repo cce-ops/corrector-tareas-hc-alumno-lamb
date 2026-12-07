@@ -51,6 +51,11 @@ export function loadCore(storage = null) {
         anadirArchivo,
         limpiarArchivos,
         renderArchivos,
+        buildPrompt,
+        callModel,
+        callWithRetries,
+        normalizarResultado,
+        analizarConIA,
       };
     `
   );
@@ -123,6 +128,11 @@ export function loadUI(storage = null) {
         anadirArchivo,
         limpiarArchivos,
         renderArchivos,
+        buildPrompt,
+        callModel,
+        callWithRetries,
+        normalizarResultado,
+        analizarConIA,
         document,
       };
     `
