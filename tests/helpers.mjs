@@ -60,6 +60,9 @@ export function loadCore(storage = null) {
         renderSimulador,
         renderFeedback,
         CAMPOS_SIMULADOR,
+        exportPptx,
+        crc32,
+        buildZip,
       };
     `
   );
@@ -141,6 +144,9 @@ export function loadUI(storage = null) {
         renderSimulador,
         renderFeedback,
         CAMPOS_SIMULADOR,
+        exportPptx,
+        crc32,
+        buildZip,
         document,
       };
     `

@@ -450,6 +450,87 @@
       return html;
     }
 
+    function crc32(bytes) {
+      var c = 0xffffffff;
+      for (var i = 0; i < bytes.length; i++) {
+        c ^= bytes[i];
+        for (var k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+      }
+      return (c ^ 0xffffffff) >>> 0;
+    }
+    function u16(v) { return [v & 0xff, (v >>> 8) & 0xff]; }
+    function u32(v) { return [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff]; }
+    function buildZip(entries) {
+      var local = [], central = [], offset = 0, enc = new TextEncoder();
+      entries.forEach(function (e) {
+        var name = enc.encode(e.name);
+        var data = e.data instanceof Uint8Array ? e.data : enc.encode(e.data);
+        var crc = crc32(data), size = data.length;
+        var lh = new Uint8Array([0x50,0x4b,0x03,0x04,20,0,0,0,0,0,0,0,0,0,
+          ...u32(crc),...u32(size),...u32(size),...u16(name.length),0,0]);
+        local.push(lh, name, data);
+        var ch = new Uint8Array([0x50,0x4b,0x01,0x02,20,0,20,0,0,0,0,0,0,0,0,0,
+          ...u32(crc),...u32(size),...u32(size),...u16(name.length),
+          0,0,0,0,0,0,0,0,0,0,0,0,...u32(offset)]);
+        central.push(ch, name);
+        offset += lh.length + name.length + size;
+      });
+      var csize = central.reduce(function (a, p) { return a + p.length; }, 0);
+      var eocd = new Uint8Array([0x50,0x4b,0x05,0x06,0,0,0,0,
+        ...u16(entries.length),...u16(entries.length),...u32(csize),...u32(offset),0,0]);
+      var total = offset + csize + eocd.length, out = new Uint8Array(total), pos = 0;
+      local.concat(central).concat([eocd]).forEach(function (p) { out.set(p, pos); pos += p.length; });
+      return out;
+    }
+    function exportPptx() {
+      var lineas = [
+        'Corrector de Tareas HC — Alumno',
+        'Tarea: ' + (appState.activeTask === 'inventario' ? 'Inventario Ambiental (Fase 1)' : 'Huella de Carbono (Fase 2)'),
+        'Agua: ' + appState.simulador.agua_m3 + ' m3/anio',
+        'Electricidad: ' + appState.simulador.electricidad_kwh + ' kWh/anio',
+        'Gas natural: ' + appState.simulador.gas_m3 + ' m3/anio',
+        'Residuos: ' + appState.simulador.residuos_papel_kg + ' kg/anio',
+      ];
+      var paras = lineas.map(function (l) {
+        return '<a:p><a:r><a:rPr lang="es-ES" sz="1800"/><a:t>' + esc(l) + '</a:t></a:r></a:p>';
+      }).join('');
+      var slide = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">' +
+        '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+        '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' +
+        '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Texto"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' +
+        '<p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="7315200" cy="3657600"/></a:xfrm>' +
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>' +
+        '<p:txBody><a:bodyPr wrap="square"/><a:lstStyle/>' + paras + '</p:txBody></p:sp></p:spTree></p:cSld></p:sld>';
+      var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>' +
+        '</Relationships>';
+      var entries = [
+        { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+          '<Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>' +
+          '</Types>' },
+        { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>' +
+          '</Relationships>' },
+        { name: 'ppt/presentation.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<p:presentation xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">' +
+          '<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/></p:presentation>' },
+        { name: 'ppt/_rels/presentation.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>' +
+          '</Relationships>' },
+        { name: 'ppt/slides/slide1.xml', data: slide },
+        { name: 'ppt/slides/_rels/slide1.xml.rels', data: rels },
+      ];
+      return buildZip(entries);
+    }
+
     function setActiveTask(tarea) {
       if (tarea !== 'inventario' && tarea !== 'hc') return false;
       appState.activeTask = tarea;
