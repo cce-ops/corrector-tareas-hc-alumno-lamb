@@ -42,6 +42,12 @@ export function loadCore(storage = null) {
         setActiveTask,
         renderTaskTabs,
         renderReglas,
+        extraer_texto,
+        extraer_xlsx_simple,
+        extraer_pdf_simple,
+        extraer_docx_simple,
+        parse_student,
+        procesar_entrega,
       };
     `
   );
@@ -105,6 +111,12 @@ export function loadUI(storage = null) {
         setActiveTask,
         renderTaskTabs,
         renderReglas,
+        extraer_texto,
+        extraer_xlsx_simple,
+        extraer_pdf_simple,
+        extraer_docx_simple,
+        parse_student,
+        procesar_entrega,
         document,
       };
     `

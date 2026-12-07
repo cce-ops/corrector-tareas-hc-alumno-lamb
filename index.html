@@ -102,6 +102,154 @@
       return true;
     }
 
+    function extraer_texto(nombre, data, ext, tarea) {
+      ext = (ext || '').toLowerCase();
+      nombre = nombre || '';
+
+      if (ext === 'csv' || ext === 'txt' || ext === 'md') {
+        var texto = typeof data === 'string' ? data : new TextDecoder().decode(data);
+        return { text: texto, error: null };
+      }
+
+      if (ext === 'xlsx' || ext === 'xlsm') {
+        try {
+          var zipData = new Uint8Array(data);
+          if (zipData.length < 4 || zipData[0] !== 0x50 || zipData[1] !== 0x4B) {
+            return { text: '', error: 'Archivo XLSX inválido o corrupto' };
+          }
+          var texto = extraer_xlsx_simple(zipData);
+          return { text: texto, error: null };
+        } catch (e) {
+          return { text: '', error: 'Error leyendo Excel: ' + e.message };
+        }
+      }
+
+      if (ext === 'pdf') {
+        try {
+          var texto = extraer_pdf_simple(data);
+          return { text: texto, error: null };
+        } catch (e) {
+          return { text: '', error: 'Error leyendo PDF: ' + e.message };
+        }
+      }
+
+      if (ext === 'docx') {
+        try {
+          var texto = extraer_docx_simple(data);
+          return { text: texto, error: null };
+        } catch (e) {
+          return { text: '', error: 'Error leyendo Word: ' + e.message };
+        }
+      }
+
+      return { text: '', error: 'Formato no soportado: .' + ext };
+    }
+
+    function extraer_xlsx_simple(data) {
+      // Lector ZIP mínimo para extraer texto de hojas de Excel
+      var zipData = new Uint8Array(data);
+      var texto = '';
+      var i = 0;
+
+      while (i < zipData.length - 4) {
+        if (zipData[i] === 0x50 && zipData[i + 1] === 0x4B && zipData[i + 2] === 0x03 && zipData[i + 3] === 0x04) {
+          var nameLen = zipData[i + 26] | (zipData[i + 27] << 8);
+          var extraLen = zipData[i + 28] | (zipData[i + 29] << 8);
+          var compSize = zipData[i + 30] | (zipData[i + 31] << 8) | (zipData[i + 32] << 16) | (zipData[i + 33] << 24);
+          var name = new TextDecoder().decode(zipData.slice(i + 30, i + 30 + nameLen));
+
+          if (name.indexOf('sheet') >= 0 && name.indexOf('.xml') > 0) {
+            var fileData = zipData.slice(i + 30 + nameLen + extraLen, i + 30 + nameLen + extraLen + compSize);
+            var fileText = new TextDecoder().decode(fileData);
+            var cellTexts = fileText.match(/<v>([^<]+)<\/v>/g);
+            if (cellTexts) {
+              cellTexts.forEach(function (ct) {
+                var val = ct.replace('<v>', '').replace('</v>', '');
+                texto += val + ' ';
+              });
+            }
+          }
+
+          i += 30 + nameLen + extraLen + compSize;
+        } else {
+          i++;
+        }
+      }
+      return texto.trim();
+    }
+
+    function extraer_pdf_simple(data) {
+      var bytes = new Uint8Array(data);
+      var header = new TextDecoder().decode(bytes.slice(0, 10));
+      if (header.indexOf('%PDF-') < 0) return '';
+
+      var texto = '';
+      var allText = new TextDecoder().decode(bytes);
+      var textMatches = allText.match(/\(([^()]*)\)/g);
+      if (textMatches) {
+        textMatches.forEach(function (m) {
+          var val = m.slice(1, -1);
+          if (val.length > 0 && val.length < 200) {
+            texto += val + ' ';
+          }
+        });
+      }
+      return texto.trim();
+    }
+
+    function extraer_docx_simple(data) {
+      var zipData = new Uint8Array(data);
+      var texto = '';
+
+      for (var i = 0; i < zipData.length - 4; i++) {
+        if (zipData[i] === 0x50 && zipData[i + 1] === 0x4B && zipData[i + 2] === 0x03 && zipData[i + 3] === 0x04) {
+          var nameLen = zipData[i + 26] | (zipData[i + 27] << 8);
+          var extraLen = zipData[i + 28] | (zipData[i + 29] << 8);
+          var compSize = zipData[i + 30] | (zipData[i + 31] << 8) | (zipData[i + 32] << 16) | (zipData[i + 33] << 24);
+          var name = new TextDecoder().decode(zipData.slice(i + 30, i + 30 + nameLen));
+
+          if (name === 'word/document.xml') {
+            var fileData = zipData.slice(i + 30 + nameLen + extraLen, i + 30 + nameLen + extraLen + compSize);
+            var fileText = new TextDecoder().decode(fileData);
+            var textMatches = fileText.match(/<w:t[^>]*>([^<]*)<\/w:t>/g);
+            if (textMatches) {
+              textMatches.forEach(function (m) {
+                var val = m.replace(/<w:t[^>]*>/, '').replace('</w:t>', '');
+                texto += val + ' ';
+              });
+            }
+          }
+
+          i += 30 + nameLen + extraLen + compSize;
+        }
+      }
+      return texto.trim();
+    }
+
+    function parse_student(nombre) {
+      var m = nombre.match(/^(.+?)_(\d+)_assignsubmission_file_/i);
+      if (m) {
+        return { key: m[1].trim() + '_' + m[2], name: m[1].trim(), id: m[2] };
+      }
+      var base = nombre.replace(/\.[^/.]+$/, '');
+      return { key: base, name: base, id: '' };
+    }
+
+    function procesar_entrega(nombre, data, tarea) {
+      ext = (nombre.split('.').pop() || '').toLowerCase();
+      var est = parse_student(nombre);
+      var extra = extraer_texto(nombre, data, ext, tarea);
+      return {
+        key: est.key,
+        name: est.name,
+        id: est.id,
+        fileName: nombre,
+        ext: ext,
+        text: extra.text || '',
+        error: extra.error || null,
+      };
+    }
+
     function setActiveTask(tarea) {
       if (tarea !== 'inventario' && tarea !== 'hc') return false;
       appState.activeTask = tarea;
