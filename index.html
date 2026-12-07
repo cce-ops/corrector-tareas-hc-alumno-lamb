@@ -33,6 +33,7 @@
     input[type=number]{width:100%}
     .simulador-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
     .campo label{display:block;margin-bottom:5px}
+    .ayuda{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#e7dfd2;color:#7a3d16;font-family:system-ui,sans-serif;font-size:11px;font-weight:700;cursor:help;margin-left:4px}
     .small{font-size:13px;color:var(--muted)}
     .archivo-item{border-bottom:1px solid var(--line);padding:8px 0;font-family:system-ui,sans-serif;font-size:13px}
     .error{color:var(--err);font-weight:700}
@@ -58,6 +59,7 @@
       <h1>De los datos anuales a las toneladas de CO₂eq</h1>
       <p class="lead">Traslada los resultados de la calculadora OCCC a la hoja 2-CÁLCULO: agua, electricidad, combustibles, residuos y transporte, en toneladas, con los alcances 3-2-1-3-3.</p>
       <div id="reglas-hc" class="reglas"></div>
+      <div id="equivalencias"></div>
     </section>
 
     <section class="panel">
@@ -340,6 +342,47 @@
       return html;
     }
 
+    var RANGOS_REF = {
+      agua_m3: { bajo: 50, medio: 120, alto: 200, unidad: 'm³/año' },
+      electricidad_kwh: { bajo: 1200, medio: 2500, alto: 4500, unidad: 'kWh/año' },
+      gas_m3: { bajo: 200, medio: 500, alto: 1000, unidad: 'm³/año' },
+      residuos_papel_kg: { bajo: 20, medio: 45, alto: 80, unidad: 'kg/año' },
+      residuos_envases_kg: { bajo: 20, medio: 45, alto: 80, unidad: 'kg/año' },
+      residuos_vidrio_kg: { bajo: 15, medio: 35, alto: 60, unidad: 'kg/año' },
+      residuos_organico_kg: { bajo: 40, medio: 90, alto: 150, unidad: 'kg/año' },
+      residuos_otros_kg: { bajo: 40, medio: 100, alto: 180, unidad: 'kg/año' },
+      transporte_coche_km: { bajo: 3000, medio: 9000, alto: 18000, unidad: 'km/año' },
+      transporte_tren_km: { bajo: 500, medio: 2500, alto: 6000, unidad: 'km/año' },
+      transporte_vuelo_km: { bajo: 500, medio: 2500, alto: 8000, unidad: 'km/año' },
+    };
+
+    function referenciaCampo(campo) {
+      var r = RANGOS_REF[campo];
+      if (!r) return null;
+      return {
+        bajo: r.bajo, medio: r.medio, alto: r.alto, unidad: r.unidad,
+        texto: 'Valores orientativos en España (por persona y año): bajo ' + r.bajo + ' ' + r.unidad +
+          ' · medio ' + r.medio + ' ' + r.unidad + ' · alto ' + r.alto + ' ' + r.unidad +
+          '. Si compartes vivienda o vehículo, introduce solo tu parte.'
+      };
+    }
+
+    function buildEquivalencias() {
+      return '<div class="panel equivalencias">' +
+        '<h3>Alcances de emisiones (según el protocolo GHG)</h3>' +
+        '<p><strong>Alcance 1 · emisiones directas:</strong> las que produce tu actividad directamente, sobre todo la combustión de gas natural, butano o gasolina en casa y en el coche.</p>' +
+        '<p><strong>Alcance 2 · energía adquirida:</strong> las emisiones de la electricidad que consumes (la genera alguien fuera de tu casa, pero la pagas tú).</p>' +
+        '<p><strong>Alcance 3 · otras emisiones indirectas:</strong> agua, residuos, transporte público, vuelos y el resto de la cadena. Es la parte mayor de una huella personal.</p>' +
+        '<p>En esta actividad: agua 3 · electricidad 2 · combustibles 1 · residuos 3 · transporte 3.</p>' +
+        '<h3>¿Qué significa una tonelada de CO₂eq?</h3>' +
+        '<p>Una tonelada de CO₂eq equivale aproximadamente a la absorción anual de <strong>16–20 árboles jóvenes</strong> (o a quemar unos 400 litros de gasolina). Es la unidad con la que se comparan gases distintos.</p>' +
+        '<h3>Comparativa orientativa (por persona y año)</h3>' +
+        '<p><strong>España:</strong> unas 5–6 t CO₂eq por persona y año. <strong>Mundo:</strong> unas 4,5–5 t de media. ' +
+        '<strong>Agenda 2030 / Acuerdo de París:</strong> el objetivo es reducir las emisiones un 45 % antes de 2030 respecto a 2010 y llegar a la neutralidad en 2050 (aprox. 2 t por persona).</p>' +
+        '<p class="small">Cifras orientativas de referencia para alumnado; la calculadora OCCC y tus facturas son la fuente oficial de tu ejercicio.</p>' +
+        '</div>';
+    }
+
     function buildPrompt(tarea, archivos) {
       var textos = archivos.map(function (a) {
         return '--- ARCHIVO: ' + a.fileName + ' ---\n' + (a.text || '[sin texto]');
@@ -470,7 +513,9 @@
       if (!d) return '';
       var html = '<div class="simulador-grid">';
       CAMPOS_SIMULADOR.forEach(function (c) {
-        html += '<div class="campo"><label class="eyebrow">' + c[1] + '</label>' +
+        var ref = referenciaCampo(c[0]);
+        var ayuda = ref ? ' <span class="ayuda" title="' + esc(ref.texto) + '">?</span>' : '';
+        html += '<div class="campo"><label class="eyebrow">' + c[1] + ayuda + '</label>' +
           '<input type="number" step="any" id="campo-' + c[0] + '" value="' + appState.simulador[c[0]] + '" ' +
           'oninput="setCampoSimulador(\'' + c[0] + '\',this.value)" /></div>';
       });
@@ -641,6 +686,7 @@
       renderVista();
       renderReglas(document);
       renderReglasHC();
+      document.getElementById('equivalencias').innerHTML = buildEquivalencias();
       renderArchivos(document);
       renderSimulador(document);
       renderFeedback(document);
