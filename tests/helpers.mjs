@@ -19,8 +19,6 @@ export function loadCore(storage = null) {
   if (!match) throw new Error('Falta el bloque <script id="core-logic"> en index.html');
   const code = match[1];
 
-  // Envolver el código en una función que retorne todo lo necesario,
-  // ejecutado en el contexto actual para evitar problemas de vm.runInContext
   const wrapper = new Function(
     'console',
     'localStorage',
@@ -41,6 +39,9 @@ export function loadCore(storage = null) {
         saveState,
         initApp,
         setCampoSimulador,
+        setActiveTask,
+        renderTaskTabs,
+        renderReglas,
       };
     `
   );
@@ -49,6 +50,71 @@ export function loadCore(storage = null) {
     console,
     storage || storageStub(new Map()),
     {},
+    Math,
+    JSON,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+  );
+  return result;
+}
+
+export function createMockDocument() {
+  const elements = {};
+  return {
+    getElementById: (id) => {
+      if (!elements[id]) {
+        elements[id] = { innerHTML: '' };
+      }
+      return elements[id];
+    },
+  };
+}
+
+export function loadUI(storage = null) {
+  const html = fs.readFileSync(INDEX, 'utf8');
+  const match = html.match(/<script id="core-logic">([\s\S]*?)<\/script>/);
+  if (!match) throw new Error('Falta el bloque <script id="core-logic"> en index.html');
+  const code = match[1];
+
+  const doc = createMockDocument();
+
+  const wrapper = new Function(
+    'console',
+    'localStorage',
+    'window',
+    'document',
+    'Math',
+    'JSON',
+    'Date',
+    'Number',
+    'String',
+    'Array',
+    'Object',
+    `
+      ${code}
+      return {
+        STORE_KEY,
+        appState,
+        createBlankState,
+        saveState,
+        initApp,
+        setCampoSimulador,
+        setActiveTask,
+        renderTaskTabs,
+        renderReglas,
+        document,
+      };
+    `
+  );
+
+  const result = wrapper(
+    console,
+    storage || storageStub(new Map()),
+    {},
+    doc,
     Math,
     JSON,
     Date,

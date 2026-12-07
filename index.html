@@ -101,6 +101,47 @@
       saveState();
       return true;
     }
+
+    function setActiveTask(tarea) {
+      if (tarea !== 'inventario' && tarea !== 'hc') return false;
+      appState.activeTask = tarea;
+      saveState();
+      return true;
+    }
+
+    function renderTaskTabs(doc) {
+      var d = doc || (typeof document !== 'undefined' ? document : null);
+      if (!d) return '';
+      var html = '<div id="pestanas">';
+      html += '<button class="tab ' + (appState.activeTask === 'inventario' ? 'active' : '') + '" onclick="setActiveTask(\'inventario\')">Inventario Ambiental (Fase 1)</button>';
+      html += '<button class="tab ' + (appState.activeTask === 'hc' ? 'active' : '') + '" onclick="setActiveTask(\'hc\')">Huella de Carbono (Fase 2)</button>';
+      html += '</div>';
+      var cont = d.getElementById('pestanas');
+      if (cont) cont.innerHTML = html;
+      return html;
+    }
+
+    function renderReglas(doc) {
+      var d = doc || (typeof document !== 'undefined' ? document : null);
+      if (!d) return '';
+      var reglas = [
+        { id: 'regla01', titulo: 'Regla 01 · Periodo', texto: 'Trabaja con valores anuales, no mensuales. Un recibo bimestral se multiplica por 6; un mes típico por 12; un trayecto universitario por las semanas lectivas reales.' },
+        { id: 'regla02', titulo: 'Regla 02 · Fuentes propias', texto: 'Prioriza facturas, lecturas de contador, aplicaciones de movilidad, tickets de combustible y pesaje propio. Las estadísticas generales solo sirven para contrastar.' },
+        { id: 'regla03', titulo: 'Regla 03 · Reparto proporcional', texto: 'Si compartes piso o coche, introduce únicamente tu parte (fracción de personas, ocupantes medios del vehículo, etc.).' },
+        { id: 'regla04', titulo: 'Regla 04 · Unidades exactas', texto: 'Usa m³ para agua, kWh para electricidad, m³ para gas, kg para residuos, km/L para transporte. No confundas unidades.' },
+      ];
+      var html = '<div id="reglas">';
+      reglas.forEach(function (r) {
+        html += '<div class="regla" id="' + r.id + '">';
+        html += '<strong>' + r.titulo + '</strong>';
+        html += '<p>' + r.texto + '</p>';
+        html += '</div>';
+      });
+      html += '</div>';
+      var cont = d.getElementById('reglas');
+      if (cont) cont.innerHTML = html;
+      return html;
+    }
   </script>
 </body>
 </html>
