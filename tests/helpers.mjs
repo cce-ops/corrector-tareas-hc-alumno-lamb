@@ -56,6 +56,10 @@ export function loadCore(storage = null) {
         callWithRetries,
         normalizarResultado,
         analizarConIA,
+        aplicarResultadoIA,
+        renderSimulador,
+        renderFeedback,
+        CAMPOS_SIMULADOR,
       };
     `
   );
@@ -133,6 +137,10 @@ export function loadUI(storage = null) {
         callWithRetries,
         normalizarResultado,
         analizarConIA,
+        aplicarResultadoIA,
+        renderSimulador,
+        renderFeedback,
+        CAMPOS_SIMULADOR,
         document,
       };
     `

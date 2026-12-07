@@ -391,6 +391,65 @@
         });
     }
 
+    function aplicarResultadoIA(obj) {
+      obj = obj || {};
+      var src = obj.simulador || {};
+      Object.keys(appState.simulador).forEach(function (k) {
+        var v = Number(src[k]);
+        appState.simulador[k] = isFinite(v) && v > 0 ? v : 0;
+      });
+      appState.feedbackIA = String(obj.feedbackIA || '');
+      appState.erroresTypicos = Array.isArray(obj.erroresTypicos) ? obj.erroresTypicos : [];
+      saveState();
+      return appState.simulador;
+    }
+
+    var CAMPOS_SIMULADOR = [
+      ['agua_m3', 'Agua (m³/año)'],
+      ['electricidad_kwh', 'Electricidad (kWh/año)'],
+      ['gas_m3', 'Gas natural (m³/año)'],
+      ['residuos_papel_kg', 'Papel (kg/año)'],
+      ['residuos_envases_kg', 'Envases (kg/año)'],
+      ['residuos_vidrio_kg', 'Vidrio (kg/año)'],
+      ['residuos_organico_kg', 'Orgánico (kg/año)'],
+      ['residuos_otros_kg', 'Otros residuos (kg/año)'],
+      ['transporte_coche_km', 'Coche (km/año)'],
+      ['transporte_tren_km', 'Tren/metro (km/año)'],
+      ['transporte_vuelo_km', 'Vuelos (km/año)'],
+    ];
+
+    function renderSimulador(doc) {
+      var d = doc || (typeof document !== 'undefined' ? document : null);
+      if (!d) return '';
+      var html = '<div class="simulador-grid">';
+      CAMPOS_SIMULADOR.forEach(function (c) {
+        html += '<div class="campo"><label class="eyebrow">' + c[1] + '</label>' +
+          '<input type="number" step="any" id="campo-' + c[0] + '" value="' + appState.simulador[c[0]] + '" ' +
+          'oninput="setCampoSimulador(\'' + c[0] + '\',this.value)" /></div>';
+      });
+      html += '</div>';
+      var cont = d.getElementById('simulador');
+      if (cont) cont.innerHTML = html;
+      return html;
+    }
+
+    function renderFeedback(doc) {
+      var d = doc || (typeof document !== 'undefined' ? document : null);
+      if (!d) return '';
+      var html = '<div class="feedback-box">';
+      html += '<h3>Feedback del tutor</h3>';
+      html += '<p>' + esc(appState.feedbackIA || 'Sube tus archivos y pulsa Analizar con IA para recibir feedback.') + '</p>';
+      if (appState.erroresTypicos.length) {
+        html += '<h4>Errores típicos detectados</h4><ul>';
+        appState.erroresTypicos.forEach(function (e) { html += '<li>' + esc(e) + '</li>'; });
+        html += '</ul>';
+      }
+      html += '</div>';
+      var cont = d.getElementById('feedback');
+      if (cont) cont.innerHTML = html;
+      return html;
+    }
+
     function setActiveTask(tarea) {
       if (tarea !== 'inventario' && tarea !== 'hc') return false;
       appState.activeTask = tarea;
