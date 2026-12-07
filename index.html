@@ -4,9 +4,104 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Corrector de Tareas HC — Alumno</title>
+  <style>
+    :root{--bg:#fbf8f3;--panel:#fffdf9;--ink:#1c1a17;--muted:#6b6357;--line:#e7dfd2;--accent:#a8531f;--accent2:#7a3d16;--ok:#2f6b45;--err:#a12727}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;line-height:1.5}
+    .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+    .eyebrow{font-family:system-ui,sans-serif;text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:700;color:var(--accent)}
+    .kicker{color:var(--accent);font-weight:700;letter-spacing:.1em;font-size:12px;text-transform:uppercase;font-family:system-ui,sans-serif}
+    h1{font-size:clamp(28px,4vw,46px);line-height:1.12;margin:10px 0 14px}
+    h2{font-size:26px;margin:0 0 8px} h3{font-size:19px;margin:0 0 8px} p{margin:0 0 12px}
+    .lead{font-size:17px;color:var(--muted);max-width:820px}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin:18px 0;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+    .tab{font-family:system-ui,sans-serif;font-size:13px;font-weight:700;padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);cursor:pointer}
+    .tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+    .reglas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+    .regla{background:#f5efe4;border:1px solid var(--line);border-radius:12px;padding:16px}
+    .regla strong{display:block;font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.08em;color:var(--accent2);margin-bottom:7px}
+    .regla p{font-size:14px;color:#403a31;margin:0}
+    .drop{border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;background:#fff;margin:10px 0;font-family:system-ui,sans-serif}
+    .drop strong{display:block;margin-bottom:6px}
+    input[type=file]{width:100%;margin-top:12px;font-family:system-ui,sans-serif;font-size:13px}
+    .btn{font-family:system-ui,sans-serif;font-size:14px;font-weight:700;padding:10px 16px;border:1px solid var(--accent);border-radius:9px;background:var(--accent);color:#fff;cursor:pointer}
+    .btn.sec{background:#fff;color:var(--accent2)}
+    .btn:disabled{opacity:.5;cursor:default}
+    .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+    input[type=text],input[type=password],input[type=number],input[type=email]{font-family:system-ui,sans-serif;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+    input[type=number]{width:100%}
+    .simulador-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+    .campo label{display:block;margin-bottom:5px}
+    .ayuda{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#e7dfd2;color:#7a3d16;font-family:system-ui,sans-serif;font-size:11px;font-weight:700;cursor:help;margin-left:4px}
+    .small{font-size:13px;color:var(--muted)}
+    .archivo-item{border-bottom:1px solid var(--line);padding:8px 0;font-family:system-ui,sans-serif;font-size:13px}
+    .error{color:var(--err);font-weight:700}
+    .feedback-box{background:#f5efe4;border-left:4px solid var(--accent);border-radius:8px;padding:16px}
+    .feedback-box p{font-size:15px}
+    .banner{font-family:system-ui,sans-serif;font-size:13px;padding:10px 14px;border-radius:8px;background:#eef4ee;color:var(--ok);margin:10px 0;display:none}
+    .banner.error{background:#fbeaea;color:var(--err);display:block}
+    .banner.ok{display:block}
+  </style>
 </head>
-<body>
+<body>  <div class="wrap">
+    <div id="pestanas" class="tabs"></div>
+
+    <section id="vista-inventario">
+      <div class="kicker">Parte I · Diagnóstico personal trazable</div>
+      <h1>Un inventario válido nace de tus datos reales, nunca de medias estadísticas</h1>
+      <p class="lead">Antes de abrir la calculadora OCCC es imprescindible completar la hoja <strong>1-INVENTARIO</strong> (celdas verdes A2:A10 y A14:P26). No basta con decir «consumo poco»: cada cifra exige anualización, reparto proporcional si compartes vivienda o vehículo, y una evidencia documental verificable.</p>
+      <div id="reglas" class="reglas"></div>
+    </section>
+
+    <section id="vista-hc" style="display:none">
+      <div class="kicker">Parte II · Cálculo de tu huella</div>
+      <h1>De los datos anuales a las toneladas de CO₂eq</h1>
+      <p class="lead">Traslada los resultados de la calculadora OCCC a la hoja 2-CÁLCULO: agua, electricidad, combustibles, residuos y transporte, en toneladas, con los alcances 3-2-1-3-3.</p>
+      <div id="reglas-hc" class="reglas"></div>
+      <div id="equivalencias"></div>
+    </section>
+
+    <section class="panel">
+      <h2>1 · Sube tus actividades</h2>
+      <p class="small">Formatos admitidos: PDF, Word, Excel, Markdown, CSV y TXT. La IA leerá tus archivos y rellenará el simulador.</p>
+      <div class="drop" id="dropzone">
+        <strong>Arrastra aquí tus archivos o haz clic para seleccionar</strong>
+        <span class="small">Puedes subir varios a la vez</span>
+        <input type="file" id="file-input" multiple accept=".pdf,.docx,.doc,.xlsx,.xlsm,.csv,.md,.txt" />
+      </div>
+      <div id="lista-archivos"></div>
+      <div class="fila"><button type="button" class="btn sec" onclick="limpiarArchivos();renderArchivos()">Limpiar archivos</button></div>
+    </section>
+
+    <section class="panel">
+      <h2>2 · Analizar con IA</h2>
+      <div class="fila">
+        <input type="password" id="api-key" placeholder="API Key de Gemini (AIza...)" style="min-width:320px" />
+        <button type="button" class="btn" id="btn-analizar">Analizar con IA</button>
+      </div>
+      <p class="small" id="analiza-que">Fase 1: analiza el PDF de evidencias y la hoja 1-INVENTARIO del Excel.</p>
+      <p class="small">Modelos: gemini-4-hydrogen · gemini-3.8-flash · gemini-3.6-flash · gemini-3.1-flash-lite (2 reintentos por modelo). Tu clave no se envía a ningún servidor propio.</p>
+      <div id="banner" class="banner"></div>
+    </section>
+
+    <section class="panel">
+      <h2>3 · Simulador (editable)</h2>
+      <p class="small">Los campos empiezan a 0. Tras analizar se rellenan solos, pero puedes corregir cualquier valor a mano.</p>
+      <div id="simulador"></div>
+    </section>
+
+    <section class="panel">
+      <h2>4 · Feedback del tutor</h2>
+      <div id="feedback"></div>
+    </section>
+
+    <div class="fila"><button type="button" class="btn sec" id="btn-export">Descargar resumen .pptx</button></div>
+  </div>
+
   <script id="core-logic">
+    var archivosBinarios = {};
+
     var STORE_KEY = 'corrector-tareas-hc-alumno-v1';
 
     var appState = {
@@ -102,164 +197,189 @@
       return true;
     }
 
-    function extraer_texto(nombre, data, ext, tarea) {
-      ext = (ext || '').toLowerCase();
-      nombre = nombre || '';
+    function strToBytes(str) {
+      return new TextEncoder().encode(str);
+    }
 
+    function inflateBytes(bytes, formato) {
+      // En navegador: DecompressionStream nativo. En Node (pruebas): zlib inyectado.
+      if (typeof inflateRawNative === 'function') return inflateRawNative(bytes, formato);
+      if (typeof DecompressionStream !== 'undefined') {
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(formato === 'zlib' ? 'deflate' : 'deflate-raw'));
+        return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+      }
+      throw new Error('No hay descompresor disponible');
+    }
+
+    async function unzipXml(data, prefijo) {
+      var out = [], i = 0, dec = new TextDecoder();
+      while (i < data.length - 30) {
+        if (data[i] !== 0x50 || data[i+1] !== 0x4B || data[i+2] !== 0x03 || data[i+3] !== 0x04) { i++; continue; }
+        var method = data[i+8] | (data[i+9] << 8);
+        var nameLen = data[i+26] | (data[i+27] << 8);
+        var extraLen = data[i+28] | (data[i+29] << 8);
+        var compSize = data[i+18] | (data[i+19] << 8) | (data[i+20] << 16) | (data[i+21] << 24);
+        var name = dec.decode(data.slice(i+30, i+30+nameLen));
+        var raw = data.slice(i+30+nameLen+extraLen, i+30+nameLen+extraLen+compSize);
+        if (name.indexOf(prefijo) === 0) {
+          var bytes = method === 8 ? await inflateBytes(raw) : raw;
+          out.push(dec.decode(bytes));
+        }
+        i += 30 + nameLen + extraLen + compSize;
+      }
+      return out;
+    }
+
+    async function hojaExcel(data, nombreHoja) {
+      var dec = new TextDecoder();
+      var wb = (await unzipXml(data, 'xl/workbook.xml'))[0] || '';
+      var rels = (await unzipXml(data, 'xl/_rels/workbook.xml.rels'))[0] || '';
+      var rid = null;
+      var reHoja = new RegExp('<sheet[^>]*name="([^"]*)"[^>]*r:id="([^"]*)"', 'g'), m;
+      while ((m = reHoja.exec(wb))) {
+        if (m[1].toLowerCase().indexOf(nombreHoja.toLowerCase()) >= 0) { rid = m[2]; break; }
+      }
+      if (!rid) return null;
+      var reRel = new RegExp('<Relationship[^>]*Id="' + rid + '"[^>]*Target="([^"]*)"', 'g');
+      var r = reRel.exec(rels);
+      if (!r) return null;
+      var destino = r[1].replace(/^\//, '');
+      return destino.indexOf('xl/') === 0 ? destino : 'xl/' + destino;
+    }
+
+    async function extraer_texto(nombre, data, ext, tarea) {
+      ext = (ext || '').toLowerCase();
       if (ext === 'csv' || ext === 'txt' || ext === 'md') {
         var texto = typeof data === 'string' ? data : new TextDecoder().decode(data);
         return { text: texto, error: null };
       }
-
-      if (ext === 'xlsx' || ext === 'xlsm') {
+      if (ext === 'xlsx' || ext === 'xlsm' || ext === 'docx') {
         try {
-          var zipData = new Uint8Array(data);
-          if (zipData.length < 4 || zipData[0] !== 0x50 || zipData[1] !== 0x4B) {
-            return { text: '', error: 'Archivo XLSX inválido o corrupto' };
+          var d = typeof data === 'string' ? strToBytes(data) : new Uint8Array(data);
+          if (d.length < 4 || d[0] !== 0x50 || d[1] !== 0x4B) return { text: '', error: 'Archivo no válido' };
+          var prefijo = ext === 'docx' ? 'word/document.xml' : 'xl/worksheets/sheet';
+          var hojaDeseada = tarea === 'hc' ? '2-CÁLCULO' : '1-INVENTARIO';
+          var xmls;
+          if (ext === 'docx') {
+            xmls = await unzipXml(d, prefijo);
+          } else {
+            var destino = await hojaExcel(d, hojaDeseada);
+            if (!destino) return { text: '', error: 'El Excel no contiene la hoja ' + hojaDeseada };
+            xmls = await unzipXml(d, destino);
           }
-          var texto = extraer_xlsx_simple(zipData);
-          return { text: texto, error: null };
+          var shared = [];
+          if (ext !== 'docx') {
+            var ss = (await unzipXml(d, 'xl/sharedStrings.xml'))[0] || '';
+            var reSi = /<si>([\s\S]*?)<\/si>/g, ms;
+            while ((ms = reSi.exec(ss))) {
+              var partesTxt = ms[1].match(/<t[^>]*>([^<]*)<\/t>/g) || [];
+              shared.push(partesTxt.map(function (p) { return p.replace(/<[^>]+>/g, ''); }).join(''));
+            }
+          }
+          var texto = '';
+          xmls.forEach(function (xml) {
+            var celdas = xml.match(/<c[^>]*>[\s\S]*?<\/c>/g) || [];
+            celdas.forEach(function (c) {
+              var esShared = /t="s"/.test(c);
+              var m = c.match(/<v>([^<]*)<\/v>/) || c.match(/<t[^>]*>([^<]*)<\/t>/);
+              if (!m) return;
+              var valor = m[1];
+              if (esShared) valor = shared[Number(valor)] || valor;
+              texto += valor + ' ';
+            });
+          });
+          if (!texto.trim()) return { text: '', error: 'No se pudo extraer texto de la hoja ' + hojaDeseada };
+          return { text: texto.trim(), error: null };
         } catch (e) {
-          return { text: '', error: 'Error leyendo Excel: ' + e.message };
+          return { text: '', error: 'Error leyendo archivo: ' + e.message };
         }
       }
-
       if (ext === 'pdf') {
         try {
-          var texto = extraer_pdf_simple(data);
+          var bytes = new Uint8Array(data);
+          var dec = new TextDecoder('iso-8859-1');
+          var partes = [];
+          var i = 0;
+          while (i < bytes.length) {
+            if (bytes[i] === 0x73 && bytes[i+1] === 0x74 && bytes[i+2] === 0x72 && bytes[i+3] === 0x65 && bytes[i+4] === 0x61 && bytes[i+5] === 0x6d) {
+              var ini = i + 5;
+              if (bytes[ini] === 0x0d) ini++;
+              if (bytes[ini] === 0x0a) ini++;
+              var fin = ini;
+              while (fin < bytes.length - 8 &&
+                !(bytes[fin] === 0x65 && bytes[fin+1] === 0x6e && bytes[fin+2] === 0x64 && bytes[fin+3] === 0x73 && bytes[fin+4] === 0x74 && bytes[fin+5] === 0x72 && bytes[fin+6] === 0x65 && bytes[fin+7] === 0x61 && bytes[fin+8] === 0x6d)) fin++;
+              var raw = bytes.slice(ini, fin);
+              try { partes.push(dec.decode(await inflateBytes(raw, 'zlib'))); }
+              catch (e) { partes.push(dec.decode(raw)); }
+              i = fin + 9;
+            } else i++;
+          }
+          var textoStreams = partes.filter(function (p) { return p.indexOf('BT') >= 0 || p.indexOf('Tj') >= 0 || p.indexOf('TJ') >= 0; });
+          var fuente = textoStreams.length ? textoStreams.join(' ') : (partes.length ? partes.join(' ') : dec.decode(bytes));
+          var textos = fuente.match(/\(([^()]{1,300})\)/g) || [];
+          var texto = textos.map(function (t) { return t.slice(1, -1); }).join(' ')
+            .replace(/\\(\d{3})/g, ' ').replace(/[\x00-\x08\x0e-\x1f]/g, ' ').trim();
+          var letras = (texto.match(/[A-Za-zÁÉÍÓÚáéíóúñÑ]/g) || []).length;
+          if (!texto || letras < texto.length * 0.3) {
+            return { text: '', error: null, vision: true };
+          }
           return { text: texto, error: null };
-        } catch (e) {
-          return { text: '', error: 'Error leyendo PDF: ' + e.message };
-        }
+        } catch (e) { return { text: '', error: 'Error leyendo PDF: ' + e.message }; }
       }
-
-      if (ext === 'docx') {
-        try {
-          var texto = extraer_docx_simple(data);
-          return { text: texto, error: null };
-        } catch (e) {
-          return { text: '', error: 'Error leyendo Word: ' + e.message };
-        }
-      }
-
       return { text: '', error: 'Formato no soportado: .' + ext };
-    }
-
-    function extraer_xlsx_simple(data) {
-      // Lector ZIP mínimo para extraer texto de hojas de Excel
-      var zipData = new Uint8Array(data);
-      var texto = '';
-      var i = 0;
-
-      while (i < zipData.length - 4) {
-        if (zipData[i] === 0x50 && zipData[i + 1] === 0x4B && zipData[i + 2] === 0x03 && zipData[i + 3] === 0x04) {
-          var nameLen = zipData[i + 26] | (zipData[i + 27] << 8);
-          var extraLen = zipData[i + 28] | (zipData[i + 29] << 8);
-          var compSize = zipData[i + 30] | (zipData[i + 31] << 8) | (zipData[i + 32] << 16) | (zipData[i + 33] << 24);
-          var name = new TextDecoder().decode(zipData.slice(i + 30, i + 30 + nameLen));
-
-          if (name.indexOf('sheet') >= 0 && name.indexOf('.xml') > 0) {
-            var fileData = zipData.slice(i + 30 + nameLen + extraLen, i + 30 + nameLen + extraLen + compSize);
-            var fileText = new TextDecoder().decode(fileData);
-            var cellTexts = fileText.match(/<v>([^<]+)<\/v>/g);
-            if (cellTexts) {
-              cellTexts.forEach(function (ct) {
-                var val = ct.replace('<v>', '').replace('</v>', '');
-                texto += val + ' ';
-              });
-            }
-          }
-
-          i += 30 + nameLen + extraLen + compSize;
-        } else {
-          i++;
-        }
-      }
-      return texto.trim();
-    }
-
-    function extraer_pdf_simple(data) {
-      var bytes = new Uint8Array(data);
-      var header = new TextDecoder().decode(bytes.slice(0, 10));
-      if (header.indexOf('%PDF-') < 0) return '';
-
-      var texto = '';
-      var allText = new TextDecoder().decode(bytes);
-      var textMatches = allText.match(/\(([^()]*)\)/g);
-      if (textMatches) {
-        textMatches.forEach(function (m) {
-          var val = m.slice(1, -1);
-          if (val.length > 0 && val.length < 200) {
-            texto += val + ' ';
-          }
-        });
-      }
-      return texto.trim();
-    }
-
-    function extraer_docx_simple(data) {
-      var zipData = new Uint8Array(data);
-      var texto = '';
-
-      for (var i = 0; i < zipData.length - 4; i++) {
-        if (zipData[i] === 0x50 && zipData[i + 1] === 0x4B && zipData[i + 2] === 0x03 && zipData[i + 3] === 0x04) {
-          var nameLen = zipData[i + 26] | (zipData[i + 27] << 8);
-          var extraLen = zipData[i + 28] | (zipData[i + 29] << 8);
-          var compSize = zipData[i + 30] | (zipData[i + 31] << 8) | (zipData[i + 32] << 16) | (zipData[i + 33] << 24);
-          var name = new TextDecoder().decode(zipData.slice(i + 30, i + 30 + nameLen));
-
-          if (name === 'word/document.xml') {
-            var fileData = zipData.slice(i + 30 + nameLen + extraLen, i + 30 + nameLen + extraLen + compSize);
-            var fileText = new TextDecoder().decode(fileData);
-            var textMatches = fileText.match(/<w:t[^>]*>([^<]*)<\/w:t>/g);
-            if (textMatches) {
-              textMatches.forEach(function (m) {
-                var val = m.replace(/<w:t[^>]*>/, '').replace('</w:t>', '');
-                texto += val + ' ';
-              });
-            }
-          }
-
-          i += 30 + nameLen + extraLen + compSize;
-        }
-      }
-      return texto.trim();
     }
 
     function parse_student(nombre) {
       var m = nombre.match(/^(.+?)_(\d+)_assignsubmission_file_/i);
-      if (m) {
-        return { key: m[1].trim() + '_' + m[2], name: m[1].trim(), id: m[2] };
-      }
+      if (m) return { key: m[1].trim() + '_' + m[2], name: m[1].trim(), id: m[2] };
       var base = nombre.replace(/\.[^/.]+$/, '');
       return { key: base, name: base, id: '' };
     }
 
-    function procesar_entrega(nombre, data, tarea) {
-      ext = (nombre.split('.').pop() || '').toLowerCase();
+    async function textosParaTarea(tarea) {
+      var salida = [];
+      for (var i = 0; i < appState.archivos.length; i++) {
+        var a = appState.archivos[i];
+        var permitido = tarea === 'hc'
+          ? (a.ext === 'xlsx' || a.ext === 'xlsm')
+          : true;
+        if (!permitido) continue;
+        var texto = a.text || '';
+        var bin = archivosBinarios[a.fileName];
+        if (bin) {
+          try {
+            var extra = await extraer_texto(a.fileName, bin, a.ext, tarea);
+            texto = extra.text || '';
+          } catch (e) { /* conservar texto previo */ }
+        }
+        salida.push({ fileName: a.fileName, text: texto });
+      }
+      return salida;
+    }
+
+    async function procesar_entrega(nombre, data, tarea) {
+      var ext = (nombre.split('.').pop() || '').toLowerCase();
       var est = parse_student(nombre);
-      var extra = extraer_texto(nombre, data, ext, tarea);
+      var extra = await extraer_texto(nombre, data, ext, tarea);
       return {
-        key: est.key,
-        name: est.name,
-        id: est.id,
-        fileName: nombre,
-        ext: ext,
-        text: extra.text || '',
-        error: extra.error || null,
+        key: est.key, name: est.name, id: est.id, fileName: nombre, ext: ext,
+        text: extra.text || '', error: extra.error || null, vision: !!extra.vision,
       };
     }
 
-    function anadirArchivo(file) {
+    async function anadirArchivo(file) {
       if (!file || !file.fileName) return null;
-      var nombre = file.fileName;
-      var datos = file.fileData;
-      var tarea = appState.activeTask || 'inventario';
-      var info = procesar_entrega(nombre, datos, tarea);
+      archivosBinarios[file.fileName] = file.fileData;
+      var info = await procesar_entrega(file.fileName, file.fileData, appState.activeTask);
       info.chars = (info.text || '').length;
       appState.archivos.push(info);
       saveState();
       return info;
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function limpiarArchivos() {
@@ -279,7 +399,8 @@
           return '<div class="archivo-item" data-idx="' + i + '">' +
             '<strong>' + esc(a.fileName) + '</strong> ' +
             '<span class="small">(' + a.ext.toUpperCase() + ' · ' + a.chars + ' chars)</span> ' +
-            (a.error ? '<span class="error">' + esc(a.error) + '</span>' : '') +
+            (a.error ? '<span class="error">' + esc(a.error) + '</span>' :
+             (a.vision ? '<span class="small">listo para IA (visual)</span>' : '')) +
             '</div>';
         }).join('');
       }
@@ -288,9 +409,45 @@
       return html;
     }
 
-    function esc(s) {
-      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    var RANGOS_REF = {
+      agua_m3: { bajo: 50, medio: 120, alto: 200, unidad: 'm³/año' },
+      electricidad_kwh: { bajo: 1200, medio: 2500, alto: 4500, unidad: 'kWh/año' },
+      gas_m3: { bajo: 200, medio: 500, alto: 1000, unidad: 'm³/año' },
+      residuos_papel_kg: { bajo: 20, medio: 45, alto: 80, unidad: 'kg/año' },
+      residuos_envases_kg: { bajo: 20, medio: 45, alto: 80, unidad: 'kg/año' },
+      residuos_vidrio_kg: { bajo: 15, medio: 35, alto: 60, unidad: 'kg/año' },
+      residuos_organico_kg: { bajo: 40, medio: 90, alto: 150, unidad: 'kg/año' },
+      residuos_otros_kg: { bajo: 40, medio: 100, alto: 180, unidad: 'kg/año' },
+      transporte_coche_km: { bajo: 3000, medio: 9000, alto: 18000, unidad: 'km/año' },
+      transporte_tren_km: { bajo: 500, medio: 2500, alto: 6000, unidad: 'km/año' },
+      transporte_vuelo_km: { bajo: 500, medio: 2500, alto: 8000, unidad: 'km/año' },
+    };
+
+    function referenciaCampo(campo) {
+      var r = RANGOS_REF[campo];
+      if (!r) return null;
+      return {
+        bajo: r.bajo, medio: r.medio, alto: r.alto, unidad: r.unidad,
+        texto: 'Valores orientativos en España (por persona y año): bajo ' + r.bajo + ' ' + r.unidad +
+          ' · medio ' + r.medio + ' ' + r.unidad + ' · alto ' + r.alto + ' ' + r.unidad +
+          '. Si compartes vivienda o vehículo, introduce solo tu parte.'
+      };
+    }
+
+    function buildEquivalencias() {
+      return '<div class="panel equivalencias">' +
+        '<h3>Alcances de emisiones (según el protocolo GHG)</h3>' +
+        '<p><strong>Alcance 1 · emisiones directas:</strong> las que produce tu actividad directamente, sobre todo la combustión de gas natural, butano o gasolina en casa y en el coche.</p>' +
+        '<p><strong>Alcance 2 · energía adquirida:</strong> las emisiones de la electricidad que consumes (la genera alguien fuera de tu casa, pero la pagas tú).</p>' +
+        '<p><strong>Alcance 3 · otras emisiones indirectas:</strong> agua, residuos, transporte público, vuelos y el resto de la cadena. Es la parte mayor de una huella personal.</p>' +
+        '<p>En esta actividad: agua 3 · electricidad 2 · combustibles 1 · residuos 3 · transporte 3.</p>' +
+        '<h3>¿Qué significa una tonelada de CO₂eq?</h3>' +
+        '<p>Una tonelada de CO₂eq equivale aproximadamente a la absorción anual de <strong>16–20 árboles jóvenes</strong> (o a quemar unos 400 litros de gasolina). Es la unidad con la que se comparan gases distintos.</p>' +
+        '<h3>Comparativa orientativa (por persona y año)</h3>' +
+        '<p><strong>España:</strong> unas 5–6 t CO₂eq por persona y año. <strong>Mundo:</strong> unas 4,5–5 t de media. ' +
+        '<strong>Agenda 2030 / Acuerdo de París:</strong> el objetivo es reducir las emisiones un 45 % antes de 2030 respecto a 2010 y llegar a la neutralidad en 2050 (aprox. 2 t por persona).</p>' +
+        '<p class="small">Cifras orientativas de referencia para alumnado; la calculadora OCCC y tus facturas son la fuente oficial de tu ejercicio.</p>' +
+        '</div>';
     }
 
     function buildPrompt(tarea, archivos) {
@@ -310,16 +467,36 @@
         '"residuos_organico_kg": número, "residuos_otros_kg": número, "transporte_coche_km": número, ' +
         '"transporte_tren_km": número, "transporte_vuelo_km": número}, ' +
         '"feedbackIA": texto con consejos constructivos en español, "erroresTypicos": array de textos}. ' +
+        'No incluyas saludos ni despedidas: empieza directamente con el feedback. ' +
         'Si un dato no aparece, pon 0. Sé generoso pero honesto y corrige errores con frases claras ' +
         'como "Tu consumo es muy bajo, ¿seguro que es anual?".';
     }
 
-    function callModel(api_key, modelo, prompt, fetchFn) {
+    function bytesABase64(bytes) {
+      var bin = '';
+      var b = new Uint8Array(bytes);
+      for (var i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+      return btoa(bin);
+    }
+
+    async function buildParts(tarea, archivos, binarios) {
+      var partes = [{ text: buildPrompt(tarea, archivos || []) }];
+      if (tarea === 'hc') return partes;
+      (archivos || []).forEach(function (a) {
+        if (a.ext !== 'pdf') return;
+        var bytes = (binarios || {})[a.fileName];
+        if (!bytes) return;
+        partes.push({ inline_data: { mime_type: 'application/pdf', data: bytesABase64(bytes) } });
+      });
+      return partes;
+    }
+
+    function callModel(api_key, modelo, prompt, fetchFn, partes) {
       var f = fetchFn || (typeof fetch !== 'undefined' ? fetch : null);
       if (!f) return Promise.reject(new Error('fetch no disponible'));
       var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent?key=' + api_key;
       var body = JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts: partes || [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.3,
           maxOutputTokens: 1200,
@@ -342,7 +519,7 @@
       });
     }
 
-    function callWithRetries(api_key, modelos, prompt, on_progress, fetchFn) {
+    function callWithRetries(api_key, modelos, prompt, on_progress, fetchFn, partes) {
       var lista = modelos || appState.modelosIA;
       var intentos = 0;
       function siguiente(i) {
@@ -351,7 +528,7 @@
         function reintentar() {
           intentoActual++;
           if (on_progress) on_progress('Probando ' + lista[i] + ' (' + intentoActual + '/2)');
-          return callModel(api_key, lista[i], prompt, fetchFn).catch(function (e) {
+          return callModel(api_key, lista[i], prompt, fetchFn, partes).catch(function (e) {
             if (intentoActual < 2) return reintentar();
             return siguiente(i + 1);
           });
@@ -371,16 +548,19 @@
       });
       return {
         simulador: sim,
-        feedbackIA: String(obj.feedbackIA || 'No se han detectado incidencias destacables.'),
+        feedbackIA: String(obj.feedbackIA || 'No se han detectado incidencias destacables.')
+          .replace(/^\s*(Hola|Buenas|Estimad[oa])\b[^.\n]*[.\n]\s*/i, '').trim(),
         erroresTypicos: Array.isArray(obj.erroresTypicos) ? obj.erroresTypicos : [],
         archivos: (archivos || []).length,
       };
     }
 
-    function analizarConIA(archivos, tarea, api_key, modelos, fetchFn) {
+    async function analizarConIA(archivos, tarea, api_key, modelos, fetchFn) {
       if (!api_key) return Promise.reject(new Error('Introduce tu API Key de Gemini'));
-      var prompt = buildPrompt(tarea, archivos || []);
-      return callWithRetries(api_key, modelos || appState.modelosIA, prompt, null, fetchFn)
+      var textos = await textosParaTarea(tarea);
+      var prompt = buildPrompt(tarea, textos);
+      var partes = await buildParts(tarea, appState.archivos, archivosBinarios);
+      return callWithRetries(api_key, modelos || appState.modelosIA, prompt, null, fetchFn, partes)
         .then(function (obj) {
           var res = normalizarResultado(obj, archivos);
           appState.simulador = res.simulador;
@@ -423,7 +603,9 @@
       if (!d) return '';
       var html = '<div class="simulador-grid">';
       CAMPOS_SIMULADOR.forEach(function (c) {
-        html += '<div class="campo"><label class="eyebrow">' + c[1] + '</label>' +
+        var ref = referenciaCampo(c[0]);
+        var ayuda = ref ? ' <span class="ayuda" title="' + esc(ref.texto) + '">?</span>' : '';
+        html += '<div class="campo"><label class="eyebrow">' + c[1] + ayuda + '</label>' +
           '<input type="number" step="any" id="campo-' + c[0] + '" value="' + appState.simulador[c[0]] + '" ' +
           'oninput="setCampoSimulador(\'' + c[0] + '\',this.value)" /></div>';
       });
@@ -542,8 +724,8 @@
       var d = doc || (typeof document !== 'undefined' ? document : null);
       if (!d) return '';
       var html = '<div id="pestanas">';
-      html += '<button class="tab ' + (appState.activeTask === 'inventario' ? 'active' : '') + '" onclick="setActiveTask(\'inventario\')">Inventario Ambiental (Fase 1)</button>';
-      html += '<button class="tab ' + (appState.activeTask === 'hc' ? 'active' : '') + '" onclick="setActiveTask(\'hc\')">Huella de Carbono (Fase 2)</button>';
+      html += '<button class="tab ' + (appState.activeTask === 'inventario' ? 'active' : '') + '" onclick="setActiveTask(\'inventario\');renderVista()">Inventario Ambiental (Fase 1)</button>';
+      html += '<button class="tab ' + (appState.activeTask === 'hc' ? 'active' : '') + '" onclick="setActiveTask(\'hc\');renderVista()">Huella de Carbono (Fase 2)</button>';
       html += '</div>';
       var cont = d.getElementById('pestanas');
       if (cont) cont.innerHTML = html;
@@ -570,6 +752,119 @@
       var cont = d.getElementById('reglas');
       if (cont) cont.innerHTML = html;
       return html;
+    }
+  </script>
+
+  <script id="ui-logic">
+    function showMsg(texto, error) {
+      var b = document.getElementById('banner');
+      if (!b) return;
+      b.textContent = texto;
+      b.className = 'banner ' + (error ? 'error' : 'ok');
+    }
+
+    function renderVista() {
+      var inv = document.getElementById('vista-inventario');
+      var hc = document.getElementById('vista-hc');
+      if (inv) inv.style.display = appState.activeTask === 'inventario' ? '' : 'none';
+      if (hc) hc.style.display = appState.activeTask === 'hc' ? '' : 'none';
+      renderTaskTabs(document);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      initApp();
+      renderVista();
+      actualizarAnalizaQue();
+      renderReglas(document);
+      renderReglasHC();
+      document.getElementById('equivalencias').innerHTML = buildEquivalencias();
+      renderArchivos(document);
+      renderSimulador(document);
+      renderFeedback(document);
+
+      var input = document.getElementById('file-input');
+      if (input) input.addEventListener('change', function () {
+        Array.prototype.forEach.call(input.files || [], function (f) {
+          var reader = new FileReader();
+          reader.onload = async function () {
+            var info = await anadirArchivo({ fileName: f.name, fileData: reader.result });
+            renderArchivos(document);
+            showMsg(info && info.error ? info.error : 'Archivo añadido: ' + f.name, !!(info && info.error));
+          };
+          var ext = (f.name.split('.').pop() || '').toLowerCase();
+          if (['pdf','xlsx','xlsm','docx','doc'].indexOf(ext) >= 0) reader.readAsArrayBuffer(f);
+          else reader.readAsText(f);
+        });
+      });
+
+      var dz = document.getElementById('dropzone');
+      if (dz) {
+        dz.addEventListener('dragover', function (e) { e.preventDefault(); });
+        dz.addEventListener('drop', function (e) {
+          e.preventDefault();
+          Array.prototype.forEach.call(e.dataTransfer.files || [], function (f) {
+            var reader = new FileReader();
+            reader.onload = async function () {
+              await anadirArchivo({ fileName: f.name, fileData: reader.result });
+              renderArchivos(document);
+            };
+            var ext = (f.name.split('.').pop() || '').toLowerCase();
+            if (['pdf','xlsx','xlsm','docx','doc'].indexOf(ext) >= 0) reader.readAsArrayBuffer(f);
+            else reader.readAsText(f);
+          });
+        });
+      }
+
+      document.getElementById('btn-analizar').addEventListener('click', function () {
+        var key = document.getElementById('api-key').value.trim();
+        if (!key) { showMsg('Introduce tu API Key de Gemini.', true); return; }
+        if (!appState.archivos.length) { showMsg('Sube al menos un archivo antes de analizar.', true); return; }
+        if (typeof fetch === 'undefined') { showMsg('Este navegador no permite llamadas a la IA.', true); return; }
+        this.disabled = true;
+        showMsg('Analizando con IA…', false);
+        analizarConIA(appState.archivos, appState.activeTask, key, appState.modelosIA)
+          .then(function (res) {
+            aplicarResultadoIA(res);
+            renderSimulador(document);
+            renderFeedback(document);
+            showMsg('Análisis completado. Revisa y corrige los valores si hace falta.', false);
+          })
+          .catch(function (e) { showMsg('Error al analizar: ' + e.message, true); })
+          .finally(function () { document.getElementById('btn-analizar').disabled = false; });
+      });
+
+      document.getElementById('btn-export').addEventListener('click', function () {
+        try {
+          var bytes = exportPptx();
+          var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'resumen-huella-carbono.pptx';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showMsg('Resumen .pptx descargado.', false);
+        } catch (e) { showMsg('No se pudo exportar: ' + e.message, true); }
+      });
+    });
+
+    function actualizarAnalizaQue() {
+      var el = document.getElementById('analiza-que');
+      if (!el) return;
+      el.textContent = appState.activeTask === 'hc'
+        ? 'Fase 2: analiza únicamente la hoja 2-CÁLCULO del Excel (alcances y toneladas de CO₂eq).'
+        : 'Fase 1: analiza el PDF de evidencias y la hoja 1-INVENTARIO del Excel.';
+    }
+
+    function renderReglasHC() {
+      var el = document.getElementById('reglas-hc');
+      if (!el) return;
+      el.innerHTML = [
+        ['Alcances', 'Agua y residuos son alcance 3; electricidad alcance 2; combustibles alcance 1; transporte alcance 3.'],
+        ['Toneladas', 'Los cinco resultados de 2-CÁLCULO deben estar en t CO₂eq, no en kg.'],
+        ['Coherencia', 'Cada emisión debe cuadrar con los m³, kWh, kg o km que pusiste en 1-INVENTARIO.'],
+        ['Total', 'C11 debe ser la suma de C6:C10; no copies el total global de la OCCC.'],
+      ].map(function (r) {
+        return '<div class="regla"><strong>' + r[0] + '</strong><p>' + r[1] + '</p></div>';
+      }).join('');
     }
   </script>
 </body>
