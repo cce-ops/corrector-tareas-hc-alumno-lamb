@@ -267,10 +267,26 @@
             if (!destino) return { text: '', error: 'El Excel no contiene la hoja ' + hojaDeseada };
             xmls = await unzipXml(d, destino);
           }
+          var shared = [];
+          if (ext !== 'docx') {
+            var ss = (await unzipXml(d, 'xl/sharedStrings.xml'))[0] || '';
+            var reSi = /<si>([\s\S]*?)<\/si>/g, ms;
+            while ((ms = reSi.exec(ss))) {
+              var partesTxt = ms[1].match(/<t[^>]*>([^<]*)<\/t>/g) || [];
+              shared.push(partesTxt.map(function (p) { return p.replace(/<[^>]+>/g, ''); }).join(''));
+            }
+          }
           var texto = '';
           xmls.forEach(function (xml) {
-            var matches = xml.match(/<t[^>]*>([^<]*)<\/t>/g) || xml.match(/<v>([^<]*)<\/v>/g) || [];
-            matches.forEach(function (m) { texto += m.replace(/<[^>]+>/g, '') + ' '; });
+            var celdas = xml.match(/<c[^>]*>[\s\S]*?<\/c>/g) || [];
+            celdas.forEach(function (c) {
+              var esShared = /t="s"/.test(c);
+              var m = c.match(/<v>([^<]*)<\/v>/) || c.match(/<t[^>]*>([^<]*)<\/t>/);
+              if (!m) return;
+              var valor = m[1];
+              if (esShared) valor = shared[Number(valor)] || valor;
+              texto += valor + ' ';
+            });
           });
           if (!texto.trim()) return { text: '', error: 'No se pudo extraer texto de la hoja ' + hojaDeseada };
           return { text: texto.trim(), error: null };

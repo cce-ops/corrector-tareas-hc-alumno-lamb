@@ -67,3 +67,16 @@ test('un PDF sin texto se marca para análisis visual sin error', async () => {
   assert.equal(info.error, null);
   assert.equal(info.vision, true);
 });
+
+test('resuelve sharedStrings: extrae etiquetas reales, no índices numéricos', async () => {
+  const ctx = loadCore();
+  const f = '/home/christian/Descargas/Agraz Rami Pau_36833665_assignsubmission_file_DatosINVENTARIO_PAUAGRAZRRAMI.xlsx';
+  const datos = new Uint8Array(fs.readFileSync(f));
+  const info = await ctx.extraer_texto('Datos.xlsx', datos, 'xlsx', 'inventario');
+  assert.equal(info.error, null, info.error);
+  assert.match(info.text, /Agua/);
+  assert.match(info.text, /Electricidad/);
+  assert.match(info.text, /Gas natural/);
+  assert.match(info.text, /Bergamo/);
+  assert.doesNotMatch(info.text.slice(0, 40), /^41 53 42/);
+});
