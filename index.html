@@ -192,164 +192,126 @@
       return true;
     }
 
-    function extraer_texto(nombre, data, ext, tarea) {
-      ext = (ext || '').toLowerCase();
-      nombre = nombre || '';
+    function strToBytes(str) {
+      return new TextEncoder().encode(str);
+    }
 
+    function inflateBytes(bytes, formato) {
+      // En navegador: DecompressionStream nativo. En Node (pruebas): zlib inyectado.
+      if (typeof inflateRawNative === 'function') return inflateRawNative(bytes, formato);
+      if (typeof DecompressionStream !== 'undefined') {
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(formato === 'zlib' ? 'deflate' : 'deflate-raw'));
+        return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+      }
+      throw new Error('No hay descompresor disponible');
+    }
+
+    async function unzipXml(data, prefijo) {
+      var out = [], i = 0, dec = new TextDecoder();
+      while (i < data.length - 30) {
+        if (data[i] !== 0x50 || data[i+1] !== 0x4B || data[i+2] !== 0x03 || data[i+3] !== 0x04) { i++; continue; }
+        var method = data[i+8] | (data[i+9] << 8);
+        var nameLen = data[i+26] | (data[i+27] << 8);
+        var extraLen = data[i+28] | (data[i+29] << 8);
+        var compSize = data[i+18] | (data[i+19] << 8) | (data[i+20] << 16) | (data[i+21] << 24);
+        var name = dec.decode(data.slice(i+30, i+30+nameLen));
+        var raw = data.slice(i+30+nameLen+extraLen, i+30+nameLen+extraLen+compSize);
+        if (name.indexOf(prefijo) === 0) {
+          var bytes = method === 8 ? await inflateBytes(raw) : raw;
+          out.push(dec.decode(bytes));
+        }
+        i += 30 + nameLen + extraLen + compSize;
+      }
+      return out;
+    }
+
+    async function extraer_texto(nombre, data, ext, tarea) {
+      ext = (ext || '').toLowerCase();
       if (ext === 'csv' || ext === 'txt' || ext === 'md') {
         var texto = typeof data === 'string' ? data : new TextDecoder().decode(data);
         return { text: texto, error: null };
       }
-
-      if (ext === 'xlsx' || ext === 'xlsm') {
+      if (ext === 'xlsx' || ext === 'xlsm' || ext === 'docx') {
         try {
-          var zipData = new Uint8Array(data);
-          if (zipData.length < 4 || zipData[0] !== 0x50 || zipData[1] !== 0x4B) {
-            return { text: '', error: 'Archivo XLSX inválido o corrupto' };
-          }
-          var texto = extraer_xlsx_simple(zipData);
-          return { text: texto, error: null };
+          var d = typeof data === 'string' ? strToBytes(data) : new Uint8Array(data);
+          if (d.length < 4 || d[0] !== 0x50 || d[1] !== 0x4B) return { text: '', error: 'Archivo no válido' };
+          var prefijo = ext === 'docx' ? 'word/document.xml' : 'xl/worksheets/sheet';
+          var xmls = await unzipXml(d, prefijo);
+          var texto = '';
+          xmls.forEach(function (xml) {
+            var matches = xml.match(/<t[^>]*>([^<]*)<\/t>/g) || xml.match(/<v>([^<]*)<\/v>/g) || [];
+            matches.forEach(function (m) { texto += m.replace(/<[^>]+>/g, '') + ' '; });
+          });
+          if (!texto.trim()) return { text: '', error: 'No se pudo extraer texto del archivo' };
+          return { text: texto.trim(), error: null };
         } catch (e) {
-          return { text: '', error: 'Error leyendo Excel: ' + e.message };
+          return { text: '', error: 'Error leyendo archivo: ' + e.message };
         }
       }
-
       if (ext === 'pdf') {
         try {
-          var texto = extraer_pdf_simple(data);
+          var bytes = new Uint8Array(data);
+          var dec = new TextDecoder('iso-8859-1');
+          var partes = [];
+          var i = 0;
+          while (i < bytes.length) {
+            if (bytes[i] === 0x73 && bytes[i+1] === 0x74 && bytes[i+2] === 0x72 && bytes[i+3] === 0x65 && bytes[i+4] === 0x61 && bytes[i+5] === 0x6d) {
+              var ini = i + 5;
+              if (bytes[ini] === 0x0d) ini++;
+              if (bytes[ini] === 0x0a) ini++;
+              var fin = ini;
+              while (fin < bytes.length - 8 &&
+                !(bytes[fin] === 0x65 && bytes[fin+1] === 0x6e && bytes[fin+2] === 0x64 && bytes[fin+3] === 0x73 && bytes[fin+4] === 0x74 && bytes[fin+5] === 0x72 && bytes[fin+6] === 0x65 && bytes[fin+7] === 0x61 && bytes[fin+8] === 0x6d)) fin++;
+              var raw = bytes.slice(ini, fin);
+              try { partes.push(dec.decode(await inflateBytes(raw, 'zlib'))); }
+              catch (e) { partes.push(dec.decode(raw)); }
+              i = fin + 9;
+            } else i++;
+          }
+          var textoStreams = partes.filter(function (p) { return p.indexOf('BT') >= 0 || p.indexOf('Tj') >= 0 || p.indexOf('TJ') >= 0; });
+          var fuente = textoStreams.length ? textoStreams.join(' ') : (partes.length ? partes.join(' ') : dec.decode(bytes));
+          var textos = fuente.match(/\(([^()]{1,300})\)/g) || [];
+          var texto = textos.map(function (t) { return t.slice(1, -1); }).join(' ')
+            .replace(/\\(\d{3})/g, ' ').replace(/[\x00-\x08\x0e-\x1f]/g, ' ').trim();
+          var letras = (texto.match(/[A-Za-zÁÉÍÓÚáéíóúñÑ]/g) || []).length;
+          if (!texto || letras < texto.length * 0.3) {
+            return { text: '', error: 'Este PDF no permite extraer texto limpio. Sube también el Excel de la actividad: la IA trabajará con él.' };
+          }
           return { text: texto, error: null };
-        } catch (e) {
-          return { text: '', error: 'Error leyendo PDF: ' + e.message };
-        }
+        } catch (e) { return { text: '', error: 'Error leyendo PDF: ' + e.message }; }
       }
-
-      if (ext === 'docx') {
-        try {
-          var texto = extraer_docx_simple(data);
-          return { text: texto, error: null };
-        } catch (e) {
-          return { text: '', error: 'Error leyendo Word: ' + e.message };
-        }
-      }
-
       return { text: '', error: 'Formato no soportado: .' + ext };
-    }
-
-    function extraer_xlsx_simple(data) {
-      // Lector ZIP mínimo para extraer texto de hojas de Excel
-      var zipData = new Uint8Array(data);
-      var texto = '';
-      var i = 0;
-
-      while (i < zipData.length - 4) {
-        if (zipData[i] === 0x50 && zipData[i + 1] === 0x4B && zipData[i + 2] === 0x03 && zipData[i + 3] === 0x04) {
-          var nameLen = zipData[i + 26] | (zipData[i + 27] << 8);
-          var extraLen = zipData[i + 28] | (zipData[i + 29] << 8);
-          var compSize = zipData[i + 30] | (zipData[i + 31] << 8) | (zipData[i + 32] << 16) | (zipData[i + 33] << 24);
-          var name = new TextDecoder().decode(zipData.slice(i + 30, i + 30 + nameLen));
-
-          if (name.indexOf('sheet') >= 0 && name.indexOf('.xml') > 0) {
-            var fileData = zipData.slice(i + 30 + nameLen + extraLen, i + 30 + nameLen + extraLen + compSize);
-            var fileText = new TextDecoder().decode(fileData);
-            var cellTexts = fileText.match(/<v>([^<]+)<\/v>/g);
-            if (cellTexts) {
-              cellTexts.forEach(function (ct) {
-                var val = ct.replace('<v>', '').replace('</v>', '');
-                texto += val + ' ';
-              });
-            }
-          }
-
-          i += 30 + nameLen + extraLen + compSize;
-        } else {
-          i++;
-        }
-      }
-      return texto.trim();
-    }
-
-    function extraer_pdf_simple(data) {
-      var bytes = new Uint8Array(data);
-      var header = new TextDecoder().decode(bytes.slice(0, 10));
-      if (header.indexOf('%PDF-') < 0) return '';
-
-      var texto = '';
-      var allText = new TextDecoder().decode(bytes);
-      var textMatches = allText.match(/\(([^()]*)\)/g);
-      if (textMatches) {
-        textMatches.forEach(function (m) {
-          var val = m.slice(1, -1);
-          if (val.length > 0 && val.length < 200) {
-            texto += val + ' ';
-          }
-        });
-      }
-      return texto.trim();
-    }
-
-    function extraer_docx_simple(data) {
-      var zipData = new Uint8Array(data);
-      var texto = '';
-
-      for (var i = 0; i < zipData.length - 4; i++) {
-        if (zipData[i] === 0x50 && zipData[i + 1] === 0x4B && zipData[i + 2] === 0x03 && zipData[i + 3] === 0x04) {
-          var nameLen = zipData[i + 26] | (zipData[i + 27] << 8);
-          var extraLen = zipData[i + 28] | (zipData[i + 29] << 8);
-          var compSize = zipData[i + 30] | (zipData[i + 31] << 8) | (zipData[i + 32] << 16) | (zipData[i + 33] << 24);
-          var name = new TextDecoder().decode(zipData.slice(i + 30, i + 30 + nameLen));
-
-          if (name === 'word/document.xml') {
-            var fileData = zipData.slice(i + 30 + nameLen + extraLen, i + 30 + nameLen + extraLen + compSize);
-            var fileText = new TextDecoder().decode(fileData);
-            var textMatches = fileText.match(/<w:t[^>]*>([^<]*)<\/w:t>/g);
-            if (textMatches) {
-              textMatches.forEach(function (m) {
-                var val = m.replace(/<w:t[^>]*>/, '').replace('</w:t>', '');
-                texto += val + ' ';
-              });
-            }
-          }
-
-          i += 30 + nameLen + extraLen + compSize;
-        }
-      }
-      return texto.trim();
     }
 
     function parse_student(nombre) {
       var m = nombre.match(/^(.+?)_(\d+)_assignsubmission_file_/i);
-      if (m) {
-        return { key: m[1].trim() + '_' + m[2], name: m[1].trim(), id: m[2] };
-      }
+      if (m) return { key: m[1].trim() + '_' + m[2], name: m[1].trim(), id: m[2] };
       var base = nombre.replace(/\.[^/.]+$/, '');
       return { key: base, name: base, id: '' };
     }
 
-    function procesar_entrega(nombre, data, tarea) {
-      ext = (nombre.split('.').pop() || '').toLowerCase();
+    async function procesar_entrega(nombre, data, tarea) {
+      var ext = (nombre.split('.').pop() || '').toLowerCase();
       var est = parse_student(nombre);
-      var extra = extraer_texto(nombre, data, ext, tarea);
+      var extra = await extraer_texto(nombre, data, ext, tarea);
       return {
-        key: est.key,
-        name: est.name,
-        id: est.id,
-        fileName: nombre,
-        ext: ext,
-        text: extra.text || '',
-        error: extra.error || null,
+        key: est.key, name: est.name, id: est.id, fileName: nombre, ext: ext,
+        text: extra.text || '', error: extra.error || null,
       };
     }
 
-    function anadirArchivo(file) {
+    async function anadirArchivo(file) {
       if (!file || !file.fileName) return null;
-      var nombre = file.fileName;
-      var datos = file.fileData;
-      var tarea = appState.activeTask || 'inventario';
-      var info = procesar_entrega(nombre, datos, tarea);
+      var info = await procesar_entrega(file.fileName, file.fileData, appState.activeTask);
       info.chars = (info.text || '').length;
       appState.archivos.push(info);
       saveState();
       return info;
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function limpiarArchivos() {
@@ -376,11 +338,6 @@
       var cont = d.getElementById('lista-archivos');
       if (cont) cont.innerHTML = html;
       return html;
-    }
-
-    function esc(s) {
-      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function buildPrompt(tarea, archivos) {
@@ -697,7 +654,9 @@
             renderArchivos(document);
             showMsg('Archivo añadido: ' + f.name, false);
           };
-          reader.readAsText(f);
+          var ext = (f.name.split('.').pop() || '').toLowerCase();
+          if (['pdf','xlsx','xlsm','docx','doc'].indexOf(ext) >= 0) reader.readAsArrayBuffer(f);
+          else reader.readAsText(f);
         });
       });
 
@@ -712,7 +671,9 @@
               anadirArchivo({ fileName: f.name, fileData: reader.result });
               renderArchivos(document);
             };
-            reader.readAsText(f);
+            var ext = (f.name.split('.').pop() || '').toLowerCase();
+            if (['pdf','xlsx','xlsm','docx','doc'].indexOf(ext) >= 0) reader.readAsArrayBuffer(f);
+            else reader.readAsText(f);
           });
         });
       }
