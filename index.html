@@ -80,6 +80,7 @@
         <input type="password" id="api-key" placeholder="API Key de Gemini (AIza...)" style="min-width:320px" />
         <button type="button" class="btn" id="btn-analizar">Analizar con IA</button>
       </div>
+      <p class="small" id="analiza-que">Fase 1: analiza el PDF de evidencias y la hoja 1-INVENTARIO del Excel.</p>
       <p class="small">Modelos: gemini-4-hydrogen · gemini-3.8-flash · gemini-3.6-flash · gemini-3.1-flash-lite (2 reintentos por modelo). Tu clave no se envía a ningún servidor propio.</p>
       <div id="banner" class="banner"></div>
     </section>
@@ -99,6 +100,8 @@
   </div>
 
   <script id="core-logic">
+    var archivosBinarios = {};
+
     var STORE_KEY = 'corrector-tareas-hc-alumno-v1';
 
     var appState = {
@@ -227,6 +230,23 @@
       return out;
     }
 
+    async function hojaExcel(data, nombreHoja) {
+      var dec = new TextDecoder();
+      var wb = (await unzipXml(data, 'xl/workbook.xml'))[0] || '';
+      var rels = (await unzipXml(data, 'xl/_rels/workbook.xml.rels'))[0] || '';
+      var rid = null;
+      var reHoja = new RegExp('<sheet[^>]*name="([^"]*)"[^>]*r:id="([^"]*)"', 'g'), m;
+      while ((m = reHoja.exec(wb))) {
+        if (m[1].toLowerCase().indexOf(nombreHoja.toLowerCase()) >= 0) { rid = m[2]; break; }
+      }
+      if (!rid) return null;
+      var reRel = new RegExp('<Relationship[^>]*Id="' + rid + '"[^>]*Target="([^"]*)"', 'g');
+      var r = reRel.exec(rels);
+      if (!r) return null;
+      var destino = r[1].replace(/^\//, '');
+      return destino.indexOf('xl/') === 0 ? destino : 'xl/' + destino;
+    }
+
     async function extraer_texto(nombre, data, ext, tarea) {
       ext = (ext || '').toLowerCase();
       if (ext === 'csv' || ext === 'txt' || ext === 'md') {
@@ -238,13 +258,21 @@
           var d = typeof data === 'string' ? strToBytes(data) : new Uint8Array(data);
           if (d.length < 4 || d[0] !== 0x50 || d[1] !== 0x4B) return { text: '', error: 'Archivo no válido' };
           var prefijo = ext === 'docx' ? 'word/document.xml' : 'xl/worksheets/sheet';
-          var xmls = await unzipXml(d, prefijo);
+          var hojaDeseada = tarea === 'hc' ? '2-CÁLCULO' : '1-INVENTARIO';
+          var xmls;
+          if (ext === 'docx') {
+            xmls = await unzipXml(d, prefijo);
+          } else {
+            var destino = await hojaExcel(d, hojaDeseada);
+            if (!destino) return { text: '', error: 'El Excel no contiene la hoja ' + hojaDeseada };
+            xmls = await unzipXml(d, destino);
+          }
           var texto = '';
           xmls.forEach(function (xml) {
             var matches = xml.match(/<t[^>]*>([^<]*)<\/t>/g) || xml.match(/<v>([^<]*)<\/v>/g) || [];
             matches.forEach(function (m) { texto += m.replace(/<[^>]+>/g, '') + ' '; });
           });
-          if (!texto.trim()) return { text: '', error: 'No se pudo extraer texto del archivo' };
+          if (!texto.trim()) return { text: '', error: 'No se pudo extraer texto de la hoja ' + hojaDeseada };
           return { text: texto.trim(), error: null };
         } catch (e) {
           return { text: '', error: 'Error leyendo archivo: ' + e.message };
@@ -292,6 +320,27 @@
       return { key: base, name: base, id: '' };
     }
 
+    async function textosParaTarea(tarea) {
+      var salida = [];
+      for (var i = 0; i < appState.archivos.length; i++) {
+        var a = appState.archivos[i];
+        var permitido = tarea === 'hc'
+          ? (a.ext === 'xlsx' || a.ext === 'xlsm')
+          : true;
+        if (!permitido) continue;
+        var texto = a.text || '';
+        var bin = archivosBinarios[a.fileName];
+        if (bin) {
+          try {
+            var extra = await extraer_texto(a.fileName, bin, a.ext, tarea);
+            texto = extra.text || '';
+          } catch (e) { /* conservar texto previo */ }
+        }
+        salida.push({ fileName: a.fileName, text: texto });
+      }
+      return salida;
+    }
+
     async function procesar_entrega(nombre, data, tarea) {
       var ext = (nombre.split('.').pop() || '').toLowerCase();
       var est = parse_student(nombre);
@@ -304,6 +353,7 @@
 
     async function anadirArchivo(file) {
       if (!file || !file.fileName) return null;
+      archivosBinarios[file.fileName] = file.fileData;
       var info = await procesar_entrega(file.fileName, file.fileData, appState.activeTask);
       info.chars = (info.text || '').length;
       appState.archivos.push(info);
@@ -469,9 +519,10 @@
       };
     }
 
-    function analizarConIA(archivos, tarea, api_key, modelos, fetchFn) {
+    async function analizarConIA(archivos, tarea, api_key, modelos, fetchFn) {
       if (!api_key) return Promise.reject(new Error('Introduce tu API Key de Gemini'));
-      var prompt = buildPrompt(tarea, archivos || []);
+      var textos = await textosParaTarea(tarea);
+      var prompt = buildPrompt(tarea, textos);
       return callWithRetries(api_key, modelos || appState.modelosIA, prompt, null, fetchFn)
         .then(function (obj) {
           var res = normalizarResultado(obj, archivos);
@@ -686,6 +737,7 @@
     document.addEventListener('DOMContentLoaded', function () {
       initApp();
       renderVista();
+      actualizarAnalizaQue();
       renderReglas(document);
       renderReglasHC();
       document.getElementById('equivalencias').innerHTML = buildEquivalencias();
@@ -756,6 +808,14 @@
         } catch (e) { showMsg('No se pudo exportar: ' + e.message, true); }
       });
     });
+
+    function actualizarAnalizaQue() {
+      var el = document.getElementById('analiza-que');
+      if (!el) return;
+      el.textContent = appState.activeTask === 'hc'
+        ? 'Fase 2: analiza únicamente la hoja 2-CÁLCULO del Excel (alcances y toneladas de CO₂eq).'
+        : 'Fase 1: analiza el PDF de evidencias y la hoja 1-INVENTARIO del Excel.';
+    }
 
     function renderReglasHC() {
       var el = document.getElementById('reglas-hc');

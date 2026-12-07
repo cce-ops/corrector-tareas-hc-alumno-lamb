@@ -32,3 +32,30 @@ test('extraer_texto lee un XLSX real comprimido con Deflate', async () => {
   assert.ok(info.text.length > 50);
   assert.match(info.text, /64|1332|Agua/i);
 });
+
+test('según la tarea se extrae la hoja correcta del Excel', async () => {
+  const ctx = loadCore();
+  const f = '/home/christian/Descargas/202627-01EEBE-820015-CUM3-Tarea Cálculo de tu huella de carbono personal (fase 2) - Grupo M31-5676758/Agraz Rami Pau_36996484_assignsubmission_file_DatosINVENTARIO_CALCULO_PAUAGRAZRRAMI.xlsx';
+  const datos = new Uint8Array(fs.readFileSync(f));
+  const inv = await ctx.extraer_texto('Datos.xlsx', datos, 'xlsx', 'inventario');
+  const hc = await ctx.extraer_texto('Datos.xlsx', datos, 'xlsx', 'hc');
+  assert.equal(inv.error, null, inv.error);
+  assert.equal(hc.error, null, hc.error);
+  assert.ok(inv.text.includes('1-INVENTARIO') || inv.text.length > 0);
+  assert.ok(hc.text.includes('2-CÁLCULO') || hc.text.length > 0);
+  assert.notEqual(inv.text, hc.text);
+});
+
+test('textosParaTarea filtra PDF en fase 1 y solo Excel en fase 2', async () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  ctx.appState.archivos = [
+    { fileName: 'memoria.pdf', ext: 'pdf', text: 'TEXTO PDF' },
+    { fileName: 'Datos.xlsx', ext: 'xlsx', text: 'TEXTO EXCEL' },
+  ];
+  const inv = await ctx.textosParaTarea('inventario');
+  const hc = await ctx.textosParaTarea('hc');
+  assert.equal(inv.length, 2);
+  assert.equal(hc.length, 1);
+  assert.equal(hc[0].fileName, 'Datos.xlsx');
+});
