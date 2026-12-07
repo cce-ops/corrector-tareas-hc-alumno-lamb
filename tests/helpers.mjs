@@ -48,6 +48,9 @@ export function loadCore(storage = null) {
         extraer_docx_simple,
         parse_student,
         procesar_entrega,
+        anadirArchivo,
+        limpiarArchivos,
+        renderArchivos,
       };
     `
   );
@@ -117,6 +120,9 @@ export function loadUI(storage = null) {
         extraer_docx_simple,
         parse_student,
         procesar_entrega,
+        anadirArchivo,
+        limpiarArchivos,
+        renderArchivos,
         document,
       };
     `

@@ -250,6 +250,49 @@
       };
     }
 
+    function anadirArchivo(file) {
+      if (!file || !file.fileName) return null;
+      var nombre = file.fileName;
+      var datos = file.fileData;
+      var tarea = appState.activeTask || 'inventario';
+      var info = procesar_entrega(nombre, datos, tarea);
+      info.chars = (info.text || '').length;
+      appState.archivos.push(info);
+      saveState();
+      return info;
+    }
+
+    function limpiarArchivos() {
+      appState.archivos = [];
+      saveState();
+      return true;
+    }
+
+    function renderArchivos(doc) {
+      var d = doc || (typeof document !== 'undefined' ? document : null);
+      if (!d) return '';
+      var html = '';
+      if (!appState.archivos.length) {
+        html = '<div class="small">No hay archivos subidos todavía.</div>';
+      } else {
+        html = appState.archivos.map(function (a, i) {
+          return '<div class="archivo-item" data-idx="' + i + '">' +
+            '<strong>' + esc(a.fileName) + '</strong> ' +
+            '<span class="small">(' + a.ext.toUpperCase() + ' · ' + a.chars + ' chars)</span> ' +
+            (a.error ? '<span class="error">' + esc(a.error) + '</span>' : '') +
+            '</div>';
+        }).join('');
+      }
+      var cont = d.getElementById('lista-archivos');
+      if (cont) cont.innerHTML = html;
+      return html;
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
     function setActiveTask(tarea) {
       if (tarea !== 'inventario' && tarea !== 'hc') return false;
       appState.activeTask = tarea;
