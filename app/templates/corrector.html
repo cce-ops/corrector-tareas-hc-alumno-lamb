@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}📝 Corrector de Tareas HC — Alumno{% endblock %}
+{% block header_title %}📝 Corrector de Tareas HC — Alumno{% endblock %}
+{% block header_sub %}Sube tus entregas · IA BYOK · simulador editable · feedback correctivo{% endblock %}
+{% block extra_head %}
+<style>
+  .chart-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .chart-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  canvas {
+    width: 100% !important;
+    max-height: 260px;
+  }
+</style>
+{% endblock %}
+{% block content %}
+
+<div class="tabs" id="pestanas"></div>
+
+<section id="pestana-inventario">
+  <div class="kicker">Fase 1 · Inventario Ambiental</div>
+  <h2>Inventario Ambiental (Fase 1)</h2>
+  <p class="small">Carga el archivo Excel de tu inventario. La IA leerá los datos y los mostrará aquí para que los revises antes de calcular.</p>
+  <div class="dropzone" id="dropzone-inventario">
+    <input type="file" id="file-input-inventario" accept=".xlsx,.xlsm,.csv,.pdf,.docx,.doc" />
+    <div style="font-size:15px;font-weight:700">📂 Arrastra archivos o haz clic</div>
+  </div>
+  <div id="alumnos-inventario" style="max-height:360px;overflow:auto;margin-top:8px"></div>
+</section>
+
+<section id="pestana-hc" style="display:none">
+  <div class="kicker">Fase 2 · Huella de Carbono</div>
+  <h2>Huella de Carbono (Fase 2)</h2>
+  <p class="small">Sube el Excel de cálculo y el PDF de inventario. La IA cruzará los datos y verificará que coincidan.</p>
+  <div class="dropzone" id="dropzone-hc">
+    <input type="file" id="fileInput-hc" multiple />
+    <div style="font-size:15px;font-weight:700">📂 Arrastra Excel y PDF o haz clic</div>
+  </div>
+  <div id="listaAlumnos-hc" style="max-height:360px;overflow:auto;margin-top:8px"></div>
+</section>
+
+<section class="card" id="pestana-calculo" style="display:none">
+  <h3 style="font-size:15px">🧮 Cálculo de Huella de Carbono</h3>
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+    <strong>Consumo eléctrico anual</strong> <span id="valor-electricidad" class="badge">—</span>
+    <div style="display:flex;align-items:center;gap:8px">
+      <label>Unidad:</label>
+      <select id="unidad-electricidad">
+        <option value="kWh">kWh/año</option>
+        <option value="MWh">MWh/año</option>
+      </select>
+    </div>
+  </div>
+  <div class="card">
+    <h4>🔌 Electricidad</h4>
+    <div style="display:flex;gap:16px">
+      <div>
+        <label>Consumo anual</label>
+        <input type="number" id="electricidad-valor" placeholder="kWh/año" />
+      </div>
+      <div>
+        <label>Factor de emisión</label>
+        <input type="number" id="electricidad-factor" value="0.274" step="0.001" />
+        <span class="small">kg CO₂eq/kWh</span>
+      </div>
+    </div>
+    <div class="resultado" style="margin-top:8px">
+      <strong>Emisiones: <span id="valor-emisiones-electricidad">0</span> t CO₂eq/año</strong>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="pestana-calculo-general" style="display:none">
+  <div class="kicker">📊 Resumen de Huella de Carbono</div>
+  <div style="display:flex;flex-wrap:wrap;gap:16px">
+    <div class="kpi-card">
+      <div class="kpi-label">Agua</div>
+      <div class="kpi-valor" id="graf-agua">— t CO₂eq</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Electricidad</div>
+      <div class="kpi-valor" id="graf-electricidad">— t CO₂eq</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Combustibles</div>
+      <div class="kpi-valor" id="graf-combustibles">— t CO₂eq</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Residuos</div>
+      <div class="kpi-valor" id="graf-residuos">— t CO₂eq</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Transporte</div>
+      <div class="kpi-valor" id="graf-transporte">— t CO₂eq</div>
+    </div>
+    <div class="kpi-card kpi-total">
+      <div class="kpi-label">TOTAL</div>
+      <div class="kpi-valor" id="graf-total">— t CO₂eq</div>
+    </div>
+  </div>
+
+  <div style="margin-top:24px">
+    <h3 style="font-size:15px">📊 Comparativa con referencias</h3>
+    <div class="comparacion-barras">
+      <div class="barra-grupo">
+        <div class="barra-etiqueta">Tú</div>
+        <div class="barra-contenedor"><div class="barra-lleno" style="width:0%"></div></div>
+        <div class="barra-valor" id="graf-valor-tu">0 t</div>
+      </div>
+      <div class="barra-grupo">
+        <div class="barra-etiqueta">España (promedio)</div>
+        <div class="barra-contenedor"><div class="barra-lleno" style="width:0%"></div></div>
+        <div class="barra-valor" id="graf-valor-españa">~5.6 t</div>
+      </div>
+      <div class="barra-grupo">
+        <div class="barra-etiqueta">Unión Europea</div>
+        <div class="barra-contenedor"><div class="barra-lleno" style="width:0%"></div></div>
+        <div class="barra-valor" id="graf-valor-ue">~7 t</div>
+      </div>
+      <div class="barra-grupo">
+        <div class="barra-etiqueta">Objetivo 2030</div>
+        <div class="barra-contenedor"><div class="barra-lleno" style="width:0%"></div></div>
+        <div class="barra-valor" id="graf-valor-2030">~2 t</div>
+      </div>
+    </div>
+
+    <div class="small" style="margin-top:8px">
+      💡 Cada árbol absorbe aproximadamente 22 kg CO₂ al año. Para compensar tu huella necesitarías aproximadamente <span id="arboles-equivalentes">0</span> árboles.
+    </div>
+  </div>
+</section>
+
+<div id="resultado-calculo" style="margin-top:20px"></div>
+
+</div>
+
+<script>window.sessionToken = {{ session_token|tojson }};</script>
+{% endblock %}
+{% block extra_js %}
+<script src="/static/corrector.js"></script>
+<script src="/static/corrector-ui.js"></script>
+{% endblock %}
