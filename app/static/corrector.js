@@ -19,7 +19,6 @@
         transporte_vuelo_km: 0,
       },
       archivos: [],
-      api_key: '',
       modelosIA: [
         'gemini-4-hydrogen',
         'gemini-3.8-flash',
@@ -47,7 +46,6 @@
           transporte_vuelo_km: 0,
         },
         archivos: [],
-        api_key: '',
         modelosIA: [
           'gemini-4-hydrogen',
           'gemini-3.8-flash',
@@ -455,20 +453,53 @@
       };
     }
 
-    async function analizarConIA(archivos, tarea, api_key, modelos, fetchFn) {
-      if (!api_key) return Promise.reject(new Error('Introduce tu API Key de Gemini'));
+    async function analizarConIA(archivos, tarea, modelos, fetchFn) {
       var textos = await textosParaTarea(tarea);
       var prompt = buildPrompt(tarea, textos);
       var partes = await buildParts(tarea, appState.archivos, archivosBinarios);
-      return callWithRetries(api_key, modelos || appState.modelosIA, prompt, null, fetchFn, partes)
-        .then(function (obj) {
-          var res = normalizarResultado(obj, archivos);
-          appState.simulador = res.simulador;
-          appState.feedbackIA = res.feedbackIA;
-          appState.erroresTypicos = res.erroresTypicos;
-          saveState();
-          return res;
+
+      var body = {
+        tarea: tarea,
+        archivos: appState.archivos.map(function (a) {
+          return {
+            fileName: a.fileName,
+            ext: a.ext,
+            text: a.text || '',
+            error: a.error,
+            vision: !!a.vision,
+            chars: a.chars
+          };
+        }),
+        prompt: prompt,
+        partes: partes
+      };
+
+      return fetchFn('/api/analizar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }).then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      }).then(function (res) {
+        var obj = res || {};
+        var src = obj.simulador || {};
+        var sim = {};
+        Object.keys(appState.simulador).forEach(function (k) {
+          var v = Number(src[k]);
+          sim[k] = isFinite(v) && v > 0 ? v : 0;
         });
+        appState.simulador = sim;
+        appState.feedbackIA = String(obj.feedbackIA || '');
+        appState.erroresTypicos = Array.isArray(obj.erroresTypicos) ? obj.erroresTypicos : [];
+        saveState();
+        return {
+          simulador: sim,
+          feedbackIA: appState.feedbackIA,
+          erroresTypicos: appState.erroresTypicos,
+          archivos: archivos.length
+        };
+      });
     }
 
     function aplicarResultadoIA(obj) {
@@ -717,15 +748,12 @@
       }
 
       document.getElementById('btn-analizar').addEventListener('click', function () {
-        var key = document.getElementById('api-key').value.trim();
-        if (!key) { showMsg('Introduce tu API Key de Gemini.', true); return; }
         if (!appState.archivos.length) { showMsg('Sube al menos un archivo antes de analizar.', true); return; }
         if (typeof fetch === 'undefined') { showMsg('Este navegador no permite llamadas a la IA.', true); return; }
         this.disabled = true;
         showMsg('Analizando con IA…', false);
-        analizarConIA(appState.archivos, appState.activeTask, key, appState.modelosIA)
+        analizarConIA(appState.archivos, appState.activeTask, appState.modelosIA, fetch)
           .then(function (res) {
-            aplicarResultadoIA(res);
             renderSimulador(document);
             renderFeedback(document);
             showMsg('Análisis completado. Revisa y corrige los valores si hace falta.', false);

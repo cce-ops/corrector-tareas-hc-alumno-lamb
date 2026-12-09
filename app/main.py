@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db, settings_store
-from .routers import admin, lti_launch, tools
+from .routers import admin, api, lti_launch, tools
 
 app = FastAPI(title="Corrector HC — Alumno (LAMB)", docs_url=None, redoc_url=None)
 
@@ -28,5 +28,6 @@ def healthz() -> JSONResponse:
 app.include_router(admin.router)
 app.include_router(lti_launch.router)
 app.include_router(tools.router)
+app.include_router(api.router)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")

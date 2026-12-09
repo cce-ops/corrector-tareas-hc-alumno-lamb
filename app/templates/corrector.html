@@ -26,20 +26,17 @@
 <div id="banner"></div>
 
 <div class="card">
-  <div style="display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-      <div>
-        <h2 style="font-size:17px;margin:0 0 4px 0">🔑 API Key de Gemini (BYOK)</h2>
-        <p class="small" style="margin:0">Pega tu clave de API de Google Gemini. Solo se guarda en tu navegador (localStorage), no se envía al servidor.</p>
-      </div>
-      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
-        <input type="password" id="api-key" placeholder="AIza…" style="width:260px;max-width:100%" />
-        <button class="btn pri" id="btn-analizar">Analizar con IA</button>
-        <button class="btn sec" id="btn-export">Exportar resumen .pptx</button>
-      </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div>
+      <h2 style="font-size:17px;margin:0">📤 Analizar con IA</h2>
+      <p class="small" style="margin:0">Los archivos se envían al servidor y la universidad los analiza con su servicio de IA. No necesitas clave API.</p>
     </div>
-    <p class="small" id="analiza-que">Fase 1: analiza el PDF de evidencias y la hoja 1-INVENTARIO del Excel.</p>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <button class="btn pri" id="btn-analizar">Analizar con IA</button>
+      <button class="btn sec" id="btn-export">Exportar resumen .pptx</button>
+    </div>
   </div>
+  <p class="small" id="analiza-que">Fase 1: analiza el PDF de evidencias y la hoja 1-INVENTARIO del Excel.</p>
 </div>
 
 <div id="pestanas" class="tabs"></div>
